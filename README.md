@@ -3,7 +3,7 @@
 A **$0-cost, Firebase + GitHub Pages-ready bilingual (English + Light Modern Arabic) social hangout game** backed by **10,600 curated questions**, **9 continuous mood sliders**, **5 strict comfort/boundary tiers**, **12 interest theme sprinkles**, **real-time Firestore room sync**, and **cloud + local player feedback recording** (`👍` / `👎` / `Skip`).
 
 Live Web App URLs:
-- **Primary (Firebase Hosting + Cloud Firestore Sync):** **`https://afterten-app.web.app/`**
+- **Primary (Firebase Hosting + Cloud Firestore Sync):** **`https://afterten.web.app/`**
 - **Mirror (GitHub Pages):** **`https://agawady.github.io/afterten/`**
 
 ---
