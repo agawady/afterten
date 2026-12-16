@@ -57,13 +57,9 @@ export class DeckEngine {
   }
 
   _isPointingOnly(q, cats) {
-    // User omitted "pointing finger" style for smaller groups unless group_dynamic is explicitly chosen
+    // Omit point_at_someone prompts for smaller groups unless group_dynamic is explicitly chosen
     if (cats.has("group_dynamic")) return false;
-    return (
-      q.group_formats.includes("point_at_someone") &&
-      !q.group_formats.includes("everyone_answers") &&
-      !q.group_formats.includes("1_on_1")
-    );
+    return q.group_formats.includes("point_at_someone");
   }
 
   resolveCardPlayStyle(q, roomPlayStyle = "everyone_answers") {

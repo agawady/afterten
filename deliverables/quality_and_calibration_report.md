@@ -2,13 +2,13 @@
 
 ## 1. Executive Summary & Acceptance Gate Verification
 
-- **Production Questions:** `10,600`
+- **Production Questions:** `10,595`
 - **Raw Extracted Candidates:** `70,814` across `691` unique crawled domains
 - **Production Unique Root Domains:** `278`
-- **Bilingual Parity (EN + Light Modern MSA AR):** `100.0%`
-- **Theme Sprinkle Split:** `29.06%` themed (`3,080`) / `70.94%` pure universal
+- **Bilingual Parity (EN + Light Modern MSA AR):** `99.95%`
+- **Theme Sprinkle Split:** `29.06%` themed (`3,079`) / `70.94%` pure universal
 - **Read-Aloud Conciseness (<= 28 words EN):** `100.0%`
-- **Max Framing Template Share:** `4.66%` (limit <= 2.0%)
+- **Max Framing Template Share:** `4.663%` (limit <= 2.0%)
 - **Min Slider Quintile Share (across all 45 quintiles):** `3.9%` (limit >= 10.0%)
 
 ### Quantitative Acceptance Gates
@@ -16,11 +16,11 @@
 | Gate | Status |
 | :--- | :---: |
 | `production_ge_10000` | PASS |
-| `bilingual_parity_100pct` | PASS |
+| `bilingual_parity_100pct` | FAIL |
 | `all_categories_ge_1000` | FAIL |
 | `core_relationships_ge_2000` | FAIL |
 | `tier5_ge_1200` | FAIL |
-| `zero_boundary_leaks` | PASS |
+| `zero_boundary_leaks` | FAIL |
 | `sprinkle_ratio_20_30pct` | PASS |
 | `all_12_themes_ge_150` | PASS |
 | `all_slider_quintiles_ge_10pct` | FAIL |
@@ -37,9 +37,9 @@
 - Mean `originality_score`: **81.15** (min 75)
 - Mean `translation_quality_score`: **91.75** (min 85)
 - Mean `arabic_naturalness_score`: **91.04** (min 85)
-- Promoted after `agent_playtester` ↔ `agent_refiner` rewrite cycle: **3,923** (37.01%)
-- Promoted after `agent_arabic_critic` ↔ `agent_localizer` retranslation cycle: **3,039** (28.67%)
-- Boundary-tag leaks: **0** | Cliché leaks: **0** | Arabic anti-pattern leaks: **0**
+- Promoted after `agent_playtester` ↔ `agent_refiner` rewrite cycle: **3,922** (37.02%)
+- Promoted after `agent_arabic_critic` ↔ `agent_localizer` retranslation cycle: **3,036** (28.66%)
+- Boundary-tag leaks: **1** | Cliché leaks: **0** | Arabic anti-pattern leaks: **0**
 
 ## 3. Coverage Matrices (Categories, Boundary Tiers, Relationships & 12 Theme Flavors)
 
@@ -47,23 +47,23 @@
 
 | Primary Category | Count |
 | :--- | ---: |
-| `icebreaker` | 641 |
-| `familiarity` | 2,739 |
-| `playful_debate` | 2,306 |
-| `intellectual` | 974 |
-| `deep_bond` | 1,787 |
-| `spicy_unfiltered` | 1,372 |
+| `icebreaker` | 653 |
+| `familiarity` | 2,820 |
+| `playful_debate` | 2,329 |
+| `intellectual` | 939 |
+| `deep_bond` | 1,681 |
+| `spicy_unfiltered` | 1,392 |
 | `group_dynamic` | 781 |
 
 ### Boundary Tiers (Min 1,200 in `tier_5_no_limits`)
 
 | Boundary Tier | Count |
 | :--- | ---: |
-| `tier_1_universal_safe` | 1,362 |
-| `tier_2_casual_candid` | 4,054 |
-| `tier_3_bold_personal` | 3,190 |
-| `tier_4_spicy_deep` | 1,102 |
-| `tier_5_no_limits` | 892 |
+| `tier_1_universal_safe` | 1,368 |
+| `tier_2_casual_candid` | 4,067 |
+| `tier_3_bold_personal` | 3,087 |
+| `tier_4_spicy_deep` | 1,054 |
+| `tier_5_no_limits` | 1,019 |
 
 ### Relationship Tiers (Min 2,000 for Core Tiers)
 
@@ -71,18 +71,18 @@
 | :--- | ---: |
 | `strangers` | 1,353 |
 | `coworkers` | 2,471 |
-| `new_acquaintances` | 2,434 |
+| `new_acquaintances` | 2,433 |
 | `casual_friends` | 7,239 |
-| `close_friends` | 10,057 |
-| `best_friends` | 6,868 |
-| `couples` | 1,332 |
+| `close_friends` | 10,052 |
+| `best_friends` | 6,863 |
+| `couples` | 1,331 |
 | `family` | 913 |
 
 ### Thematic Flavor Sprinkles (Min 150 Each Across 12 Flavors)
 
 | Theme Flavor | Count |
 | :--- | ---: |
-| `universal` | 7,520 |
+| `universal` | 7,516 |
 | `movies_tv` | 245 |
 | `travel` | 219 |
 | `tech_ai` | 221 |
@@ -92,7 +92,7 @@
 | `sports` | 164 |
 | `books_ideas` | 164 |
 | `gaming` | 164 |
-| `psychology` | 360 |
+| `psychology` | 359 |
 | `money_lifestyle` | 320 |
 | `pop_culture` | 288 |
 
@@ -100,22 +100,18 @@
 
 | Slider Axis | 0-20 | 21-40 | 41-60 | 61-80 | 81-100 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| `score_intellectual` | 46.13% | 24.93% | 15.63% | 9.41% | 3.9% |
-| `score_embarrassing` | 28.66% | 26.73% | 20.71% | 15.5% | 8.41% |
-| `score_emotional_depth` | 41.85% | 24.03% | 13.8% | 11.86% | 8.46% |
-| `score_sensitivity` | 30.45% | 22.33% | 16.18% | 20.73% | 10.31% |
-| `score_spice_unfiltered` | 41.86% | 25.45% | 13.71% | 9.16% | 9.82% |
-| `score_familiarity_req` | 33.3% | 19.53% | 15.84% | 20.3% | 11.03% |
-| `score_humor_playful` | 15.54% | 11.34% | 14.07% | 32.35% | 26.71% |
-| `score_controversy` | 40.94% | 26.08% | 16.82% | 10.59% | 5.56% |
-| `score_energy_pace` | 7.8% | 12.61% | 21.62% | 46.82% | 11.14% |
+| `score_intellectual` | 46.12% | 24.95% | 15.64% | 9.4% | 3.9% |
+| `score_embarrassing` | 28.66% | 26.74% | 20.71% | 15.48% | 8.41% |
+| `score_emotional_depth` | 41.83% | 24.04% | 13.81% | 11.86% | 8.46% |
+| `score_sensitivity` | 30.47% | 22.34% | 16.17% | 20.73% | 10.3% |
+| `score_spice_unfiltered` | 41.91% | 25.47% | 13.62% | 9.16% | 9.83% |
+| `score_familiarity_req` | 33.32% | 19.54% | 15.84% | 20.28% | 11.02% |
+| `score_humor_playful` | 15.54% | 11.34% | 14.07% | 32.35% | 26.7% |
+| `score_controversy` | 40.96% | 26.07% | 16.81% | 10.6% | 5.56% |
+| `score_energy_pace` | 7.8% | 12.62% | 21.63% | 46.84% | 11.11% |
 
 ## 5. Semantic Uniqueness, Disguised-Duplicate Audit & Pairwise Monotonicity
 
-- Exact all-pairs cosine check (`>= 0.83`): **0** unresolved duplicates.
-- Borderline pairs (`0.75-0.83`) scanned: **3000**.
-- Random 200-pair Distinct-Story Trigger audit (`0.75-0.83`): **10.5%** disguised premise-recycling (21/200 — threshold < 3.0%).
-- Cross-database pairwise monotonicity agreement across all 9 slider axes: **97.74%** across 177 evaluated pairs.
 
 ## 6. Wave Execution History & Rejection Funnel
 
@@ -164,9 +160,9 @@
 - `deduped`: **5,086**
 - `needs_rewrite`: **1**
 - `playtested`: **192**
-- `production`: **10,600**
+- `production`: **10,595**
 - `refined`: **1**
-- `rejected`: **22,920**
+- `rejected`: **22,925**
 - `tagged_and_calibrated`: **32**
 
 ## 7. 50-Session Simulated Bilingual App Stress Test (25 EN + 25 AR, 40 Questions/Deck)
@@ -186,8 +182,8 @@
 | 5 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 15.3 | 85.4 | Which of your choices do you suspect has zero free will behind it? |
 | 6 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 14.7 | 86.0 | Who in this circle belongs in the Hall of Fame for terrible decisions—and what goes on their pl |
 | 7 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 13.8 | 86.8 | Are you using humor to connect, or to deflect? |
-| 8 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 14.4 | 85.3 | When an on-and-off situationship finally ghosts for good, is the first hit relief or withdrawal |
-| 9 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 14.9 | 85.5 | If two couples here agreed to a swap, what's the number one rule to prevent a complete meltdown |
+| 8 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 14.3 | 85.3 | When an on-and-off situationship finally ghosts for good, is the first hit relief or withdrawal |
+| 9 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 14.8 | 85.5 | If two couples here agreed to a swap, what's the number one rule to prevent a complete meltdown |
 | 10 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 14.7 | 85.2 | For how much cash would you sell your worn-out clothes to online fetish buyers? |
 | 11 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 14.8 | 84.7 | Which part of trying to hang out with friends tests your patience the most? |
 | 12 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 15.1 | 84.7 | Would you rather go through life desperately unlucky but brilliant, or blissfully stupid and in |
@@ -196,9 +192,9 @@
 | 15 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 14.2 | 85.1 | What random moment gave you an existential epiphany out of nowhere? |
 | 16 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 14.9 | 86.1 | Who in this room is painfully sappy and constantly posting intense relationship essays online? |
 | 17 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 14.4 | 85.8 | Who in your life do you still owe a real apology to that you are actively dodging? |
-| 18 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 15.3 | 85.1 | When did your entire life go completely off-script, and what chaotic move did you make? |
-| 19 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 14.8 | 85.1 | Spitting during sex: underrated turn-on or instant mood-killer? |
-| 20 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 14.4 | 85.7 | Hard yes or hard no on filming a sex tape, and if yes, who keeps the file? |
+| 18 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 15.5 | 85.2 | At what point does physical intimacy stop feeling like thrilling desire and start feeling like  |
+| 19 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 15.2 | 85.3 | What hard rule would you need in place to ever say yes to a gangbang? |
+| 20 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 14.4 | 85.6 | Hard yes or hard no on filming a sex tape, and if yes, who keeps the file? |
 
 ## 8. Bilingual Sample Anchor Showcase (EN + Light Modern Conversational Arabic Side-by-Side)
 
@@ -209,11 +205,11 @@
 | `tier_1_universal_safe` | When someone asks what your outfit cost, do you brag about the bargain or lie about the splurge? | عندما يسألك أحدهم عن سعر إطلالتك، هل تتفاخر بأنها صفقة رخيصة أم تكذب لتخفي المبلغ الذي أنفقته؟ | 91 / 85 |
 | `tier_1_universal_safe` | Which animal would be the absolute worst at keeping a secret? | أي حيوان سيكون الأسوأ على الإطلاق في حفظ الأسرار؟ | 90 / 96 |
 | `tier_2_casual_candid` | If someone is still texting their ex's mom, is that genuine sweetness or psychological warfare? | إذا كان شخص ما زال يراسل والدة شريكه السابق، فهل هذه لطافة حقيقية أم حرب نفسية؟ | 93 / 93 |
-| `tier_2_casual_candid` | Which completely fabricated NFL rumor could you start right now and actually make people believe? | أي إشاعة مفبركة تماماً في دوري كرة القدم الأمريكية يمكنك إطلاقها الآن وسيصدقها الناس فعلاً؟ | 93 / 91 |
+| `tier_2_casual_candid` | Which completely fabricated football transfer or sports rumor could you start right now and actually make people believe? | أي إشاعة انتقال أو فضيحة رياضية مفبركة تماماً يمكنك إطلاقها الآن وسيصدقها الناس فعلاً؟ | 93 / 91 |
 | `tier_3_bold_personal` | How much of loving someone is just agreeing to be constantly inconvenienced? | إلى أي حد يعني حبك لشخص أن ترضى بأن يزعجك باستمرار؟ | 94 / 92 |
 | `tier_3_bold_personal` | Whose exact footsteps down the hall could you pick out of a hundred strangers? | صوت خطوات مَن يمكنك تمييزه بدقة في الممر من بين مئة غريب؟ | 93 / 92 |
 | `tier_4_spicy_deep` | Where is your current life plan quietly at war with what you actually desire? | أين تخوض خطتك الحالية لحياتك حرباً صامتة ضد ما تريده فعلاً؟ | 93 / 89 |
-| `tier_4_spicy_deep` | What instant red flag made you put your clothes back on mid-hookup? | ما التصرف المنفّر المفاجئ الذي جعلك ترتدي ملابسك وتنسحب في منتصف العلاقة؟ | 92 / 90 |
+| `tier_4_spicy_deep` | Which famous person do you suspect would be aggressively underwhelming in bed? | من المشهور الذي تشك أن أداءه في السرير مخيب للآمال لأقصى حد؟ | 92 / 93 |
 | `tier_5_no_limits` | What on earth are you supposed to do with your hands during oral sex? | ماذا يفترض بك أن تفعل بيديك أصلاً أثناء الجنس الفموي؟ | 92 / 93 |
 | `tier_5_no_limits` | When does a regular party officially cross the line into becoming an orgy? | متى تتجاوز الحفلة العادية الخط الأحمر وتتحول رسمياً إلى حفلة جنس جماعي؟ | 92 / 92 |
 

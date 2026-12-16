@@ -246,7 +246,9 @@ function renderStaticI18n() {
   $("navFeedbackLabel").textContent = t("navFeedback");
   $("loadingText").textContent = t("loadingData");
 
-  $("heroBadge").textContent = t("heroBadge");
+  $("heroBadge").textContent = state.engine
+    ? `${state.engine.questions.length.toLocaleString()} ${t("heroBadge")}`
+    : t("heroBadge");
   $("heroTitle").textContent = t("heroTitle");
   $("heroDesc").textContent = t("heroDesc");
   $("ctaCreateLabel").textContent = t("ctaCreate");
@@ -1293,6 +1295,7 @@ async function init() {
     state.engine = new DeckEngine(payload, taxonomy);
     state.taxonomy = taxonomy;
     $("loadingBanner").classList.add("hidden");
+    renderStaticI18n();
   } catch (err) {
     $("loadingText").textContent = `Error loading dataset: ${err.message}`;
     return;
