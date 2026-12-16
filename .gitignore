@@ -19,3 +19,6 @@ __pycache__/
 Thumbs.db
 *.tmp
 *.bak
+
+.firebase/
+firebase-debug*.log

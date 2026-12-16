@@ -13,8 +13,8 @@ import {
 import { DeckEngine } from "./deckEngine.js";
 import { FeedbackStore } from "./feedbackStore.js";
 import {
-  PeerRoomSync,
   buildInviteURL,
+  createRoomSync,
   generateRoomCode,
   parseInviteFromURL,
 } from "./roomSync.js";
@@ -104,7 +104,7 @@ function switchView(nextView) {
   renderCurrentView();
 }
 
-const roomSync = new PeerRoomSync({
+const roomSync = createRoomSync({
   onValidateJoin(name) {
     const clean = name.trim().toLowerCase();
     const exists = state.room.players.some((p) => p.trim().toLowerCase() === clean);
@@ -114,6 +114,12 @@ const roomSync = new PeerRoomSync({
       renderRoomPlayers();
     }
     return { ok: true };
+  },
+  onPlayersChange(players) {
+    if (Array.isArray(players) && players.length) {
+      state.room.players = players;
+      if (state.view === "room") renderRoomPlayers();
+    }
   },
   onStatusChange(mode, peerCount) {
     state.room.syncMode = mode;
@@ -509,13 +515,14 @@ function launchHostRoom(cfgToUse) {
 
 function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode = "local" }) {
   if (!state.engine) return;
+  const sourceCfg = initialPayload?.cfg || cfg;
   const normalizedCfg = {
-    ...cfg,
-    selectedTiers: [...(cfg.selectedTiers || [1, 2, 3])],
-    playStyle: cfg.playStyle || "everyone_answers",
-    sliders: [...cfg.sliders],
-    categories: [...(cfg.categories || [])],
-    themes: [...(cfg.themes || [])],
+    ...sourceCfg,
+    selectedTiers: [...(sourceCfg.selectedTiers || [1, 2, 3])],
+    playStyle: sourceCfg.playStyle || "everyone_answers",
+    sliders: [...sourceCfg.sliders],
+    categories: [...(sourceCfg.categories || [])],
+    themes: [...(sourceCfg.themes || [])],
   };
 
   const deck = state.engine.buildDeck(normalizedCfg, {
@@ -999,11 +1006,16 @@ function bindEvents() {
     $("joinStatusMsg").classList.add("hidden");
     $("joinSubmitBtn").disabled = false;
 
-    if (!res.ok && res.reason === "NAME_TAKEN") {
-      errBox.textContent = t("duplicateNameError");
+    if (!res.ok) {
+      errBox.textContent = res.reason === "ROOM_NOT_FOUND" ? t("roomNotFoundError") : t("duplicateNameError");
       errBox.classList.remove("hidden");
-      $("joinNameInput").focus();
-      $("joinNameInput").select();
+      if (res.reason === "ROOM_NOT_FOUND") {
+        $("joinCodeInput").focus();
+        $("joinCodeInput").select();
+      } else {
+        $("joinNameInput").focus();
+        $("joinNameInput").select();
+      }
       return;
     }
 
@@ -1045,7 +1057,7 @@ function bindEvents() {
     renderRoomView();
   });
 
-  $("addPlayerForm").addEventListener("submit", (e) => {
+  $("addPlayerForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!canControlRoom()) return;
     const name = ($("addPlayerInput").value || "").trim();
@@ -1055,10 +1067,19 @@ function bindEvents() {
       showToast(t("duplicateLocalPlayerToast"));
       return;
     }
-    state.room.players.push(name);
+    if (typeof roomSync.addLocalPlayer === "function" && state.room.isHost) {
+      const res = await roomSync.addLocalPlayer(name);
+      if (!res.ok && res.reason === "NAME_TAKEN") {
+        showToast(t("duplicateLocalPlayerToast"));
+        return;
+      }
+    }
+    if (!state.room.players.some((p) => p.trim().toLowerCase() === name.toLowerCase())) {
+      state.room.players.push(name);
+    }
     $("addPlayerInput").value = "";
     renderRoomPlayers();
-    if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
+    if (state.room.isHost && !roomSync.isCloud) roomSync.broadcastState(getRoomSnapshot());
   });
 
   $("peekLangBtn").addEventListener("click", () => {
@@ -1087,11 +1108,16 @@ function bindEvents() {
   $("prevCardBtn").addEventListener("click", () => advanceCard(-1));
 
   // Feedback Modal
-  $("openFeedbackBtn").addEventListener("click", () => {
+  $("openFeedbackBtn").addEventListener("click", async () => {
     state.clearConfirmPending = false;
     renderStaticI18n();
     renderFeedbackModal();
     $("feedbackModal").classList.remove("hidden");
+    const loaded = await state.feedback.loadCloudFeedback(state.room.active ? state.room.code : "");
+    if (loaded) {
+      renderFeedbackBadge();
+      renderFeedbackModal();
+    }
   });
   $("closeFeedbackBtn").addEventListener("click", () => $("feedbackModal").classList.add("hidden"));
   $("feedbackModal").addEventListener("click", (e) => {
@@ -1162,6 +1188,10 @@ async function init() {
   } else {
     renderCreateView();
   }
+
+  state.feedback.loadCloudFeedback("").then((ok) => {
+    if (ok) renderFeedbackBadge();
+  });
 }
 
 init();

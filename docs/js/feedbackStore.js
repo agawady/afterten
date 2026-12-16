@@ -1,12 +1,14 @@
-// Local feedback persistence (up / down / skip), optional cloud webhook, JSON/CSV export, & GitHub Issues reporter.
+// Local + Firebase Cloud Firestore feedback persistence (up / down / skip), JSON/CSV export, & GitHub Issues reporter.
 
 import { FEEDBACK_WEBHOOK_URL, GITHUB_REPO } from "./config.js";
+import { initFirebase, isFirebaseConfigured, normalizePlayerKey } from "./firebaseClient.js";
 
 const STORAGE_KEY = "afterten_question_feedback_v1";
 
 export class FeedbackStore {
   constructor() {
     this.events = this._load();
+    this.cloudSynced = false;
   }
 
   _load() {
@@ -27,6 +29,98 @@ export class FeedbackStore {
     }
   }
 
+  _upsertLocal(entry) {
+    const idx = this.events.findIndex(
+      (e) =>
+        e.question_id === entry.question_id &&
+        e.room_code === entry.room_code &&
+        (e.player_name || "").trim().toLowerCase() === (entry.player_name || "").trim().toLowerCase()
+    );
+    if (idx >= 0) {
+      if (!entry.voted_at || !this.events[idx].voted_at || entry.voted_at >= this.events[idx].voted_at) {
+        this.events[idx] = { ...this.events[idx], ...entry };
+      }
+    } else {
+      this.events.unshift(entry);
+    }
+  }
+
+  async _persistToCloud(entry) {
+    if (!isFirebaseConfigured()) return;
+    const fb = await initFirebase();
+    if (!fb || !fb.uid) return;
+    const { db, uid, fs } = fb;
+    const playerKey = normalizePlayerKey(entry.player_name || "anon") || "anon";
+    const docId = `${entry.room_code || "solo"}_${uid}_${playerKey}_${entry.question_id}`;
+    try {
+      await fs.setDoc(
+        fs.doc(db, "feedback", docId),
+        {
+          question_id: entry.question_id,
+          text_en: entry.text_en || "",
+          text_ar: entry.text_ar || "",
+          vote: entry.vote,
+          reason: entry.reason || "",
+          language: entry.language || "en",
+          room_code: entry.room_code || "",
+          preset: entry.preset || "",
+          boundary_tier: entry.boundary_tier || "",
+          player_name: entry.player_name || "",
+          voted_at: entry.voted_at,
+          uid,
+          updated_at: fs.serverTimestamp(),
+        },
+        { merge: true }
+      );
+      this.cloudSynced = true;
+    } catch (err) {
+      console.warn("Cloud feedback save skipped:", err);
+    }
+  }
+
+  async loadCloudFeedback(roomCode = "") {
+    if (!isFirebaseConfigured()) return false;
+    const fb = await initFirebase();
+    if (!fb || !fb.uid) return false;
+    const { db, uid, fs } = fb;
+
+    try {
+      const col = fs.collection(db, "feedback");
+      const queries = [fs.getDocs(fs.query(col, fs.where("uid", "==", uid)))];
+      if (roomCode) {
+        queries.push(fs.getDocs(fs.query(col, fs.where("room_code", "==", roomCode))));
+      }
+      const snaps = await Promise.all(queries);
+      for (const qs of snaps) {
+        for (const d of qs.docs) {
+          const data = d.data();
+          if (data && data.question_id && data.vote) {
+            this._upsertLocal({
+              question_id: data.question_id,
+              text_en: data.text_en || "",
+              text_ar: data.text_ar || "",
+              vote: data.vote,
+              reason: data.reason || "",
+              language: data.language || "en",
+              room_code: data.room_code || "",
+              preset: data.preset || "",
+              boundary_tier: data.boundary_tier || "",
+              player_name: data.player_name || "",
+              voted_at: data.voted_at || "",
+            });
+          }
+        }
+      }
+      this.events.sort((a, b) => String(b.voted_at || "").localeCompare(String(a.voted_at || "")));
+      this._save();
+      this.cloudSynced = true;
+      return true;
+    } catch (err) {
+      console.warn("Cloud feedback load skipped:", err);
+      return false;
+    }
+  }
+
   record({ question, vote, reason = "", lang = "en", roomCode = "", preset = "", playerName = "" }) {
     const entry = {
       question_id: question.id,
@@ -42,16 +136,9 @@ export class FeedbackStore {
       voted_at: new Date().toISOString(),
     };
 
-    // Update existing vote for same (question_id, room_code, player_name) if revising down->reason or changing mind
-    const idx = this.events.findIndex(
-      (e) => e.question_id === entry.question_id && e.room_code === entry.room_code && e.player_name === entry.player_name
-    );
-    if (idx >= 0) {
-      this.events[idx] = entry;
-    } else {
-      this.events.unshift(entry);
-    }
+    this._upsertLocal(entry);
     this._save();
+    this._persistToCloud(entry);
 
     if (FEEDBACK_WEBHOOK_URL) {
       fetch(FEEDBACK_WEBHOOK_URL, {
@@ -65,9 +152,14 @@ export class FeedbackStore {
   }
 
   getVoteFor(questionId, roomCode = "", playerName = "") {
-    return this.events.find(
-      (e) => e.question_id === questionId && e.room_code === roomCode && e.player_name === playerName
-    ) || null;
+    return (
+      this.events.find(
+        (e) =>
+          e.question_id === questionId &&
+          e.room_code === roomCode &&
+          (e.player_name || "").trim().toLowerCase() === (playerName || "").trim().toLowerCase()
+      ) || null
+    );
   }
 
   getDislikedOrSkippedSet() {

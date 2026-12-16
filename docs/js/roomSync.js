@@ -1,4 +1,6 @@
-// Authoritative Owner-driven live room sync (PeerJS WebRTC + public STUN + duplicate-name rejection + URL hash seed).
+// Room sync layer: Firebase Cloud Firestore + Anonymous Auth (primary) with PeerJS WebRTC & URL hash seed fallback.
+
+import { initFirebase, isFirebaseConfigured, normalizePlayerKey } from "./firebaseClient.js";
 
 const ICE_SERVERS = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -89,14 +91,314 @@ export function buildInviteURL(roomCode, cfg) {
   return url.toString();
 }
 
+function sortPlayerDocs(docs) {
+  const rows = docs.map((d) => (typeof d.data === "function" ? d.data() : d));
+  rows.sort((a, b) => {
+    if (Boolean(a.isOwner) !== Boolean(b.isOwner)) return a.isOwner ? -1 : 1;
+    const ta = a.joinedAt?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
+    const tb = b.joinedAt?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
+    if (ta !== tb) return ta - tb;
+    return String(a.name || "").localeCompare(String(b.name || ""));
+  });
+  return rows.map((r) => r.name).filter(Boolean);
+}
+
 /**
- * Authoritative Owner-to-Guests WebRTC P2P room coordinator.
- * - Owner holds master state and validates every joining player name (case-insensitive uniqueness).
- * - Guests receive instant STATE_SYNC updates with currentCardId whenever Owner clicks Next/Prev/Sliders.
- * - Heartbeat + clean local Link-Sync fallback if Host is offline or network blocks WebRTC.
+ * Primary Cloud Sync: Firebase Cloud Firestore + Anonymous Auth.
+ * - Room state persists independently of phone lock / Wi-Fi switching.
+ * - Server-enforced Firestore transactions prevent duplicate names atomically.
+ * - Real-time onSnapshot listeners update every guest the instant Owner acts.
+ */
+export class FirebaseRoomSync {
+  constructor({ onPlayersChange, onStateUpdate, onStatusChange }) {
+    this.isCloud = true;
+    this.isHost = false;
+    this.roomCode = "";
+    this.fb = null;
+    this._startPromise = null;
+    this.unsubRoom = null;
+    this.unsubPlayers = null;
+    this.onPlayersChange = onPlayersChange;
+    this.onStateUpdate = onStateUpdate;
+    this.onStatusChange = onStatusChange;
+  }
+
+  destroy() {
+    if (this.unsubRoom) {
+      try { this.unsubRoom(); } catch {}
+      this.unsubRoom = null;
+    }
+    if (this.unsubPlayers) {
+      try { this.unsubPlayers(); } catch {}
+      this.unsubPlayers = null;
+    }
+    this.isHost = false;
+    this.roomCode = "";
+    this._startPromise = null;
+  }
+
+  startHost(roomCode, getSnapshot) {
+    this.destroy();
+    this.isHost = true;
+    this.roomCode = roomCode;
+    this.onStatusChange("connecting", 0);
+
+    this._startPromise = (async () => {
+      const fb = await initFirebase();
+      if (!fb) {
+        this.onStatusChange("local", 0);
+        return;
+      }
+      this.fb = fb;
+
+      const { db, uid, fs } = fb;
+      const snap = getSnapshot();
+      const ownerName = (snap.hostName || "Owner").trim();
+      const ownerNameKey = normalizePlayerKey(ownerName) || "owner";
+
+      try {
+        const batch = fs.writeBatch(db);
+        const roomRef = fs.doc(db, "rooms", roomCode);
+        const ownerPlayerRef = fs.doc(db, "rooms", roomCode, "players", ownerNameKey);
+
+        batch.set(roomRef, {
+          ownerUid: uid,
+          ownerName,
+          ownerNameKey,
+          cfg: snap.cfg,
+          currentCardId: snap.currentCardId || null,
+          cardIdx: snap.cardIdx || 0,
+          deckLength: snap.deckLength || 60,
+          activePlayerIdx: snap.activePlayerIdx || 0,
+          showFollowUp: Boolean(snap.showFollowUp),
+          showTwist: Boolean(snap.showTwist),
+          createdAt: fs.serverTimestamp(),
+          updatedAt: fs.serverTimestamp(),
+        });
+
+        batch.set(ownerPlayerRef, {
+          name: ownerName,
+          nameKey: ownerNameKey,
+          uid,
+          isOwner: true,
+          isLocal: false,
+          joinedAt: fs.serverTimestamp(),
+        });
+
+        await batch.commit();
+
+        const playersCol = fs.collection(db, "rooms", roomCode, "players");
+        this.unsubPlayers = fs.onSnapshot(
+          playersCol,
+          (qs) => {
+            const names = sortPlayerDocs(qs.docs);
+            if (this.onPlayersChange) this.onPlayersChange(names);
+            this.onStatusChange("host_live", Math.max(0, names.length - 1));
+          },
+          (err) => {
+            console.warn("Host players listener error:", err);
+          }
+        );
+
+        this.onStatusChange("host_live", 0);
+      } catch (err) {
+        console.warn("Firebase host start failed, falling back to local mode:", err);
+        this.onStatusChange("local", 0);
+      }
+    })();
+
+    return this._startPromise;
+  }
+
+  async joinGuest(roomCode, playerName, fallbackHostName = "") {
+    this.destroy();
+    this.isHost = false;
+    this.roomCode = roomCode;
+    this.onStatusChange("connecting", 0);
+
+    const fb = await initFirebase();
+    if (!fb) {
+      const cleanTrim = playerName.trim().toLowerCase();
+      const hostTrim = (fallbackHostName || "").trim().toLowerCase();
+      if (hostTrim && cleanTrim === hostTrim) {
+        this.onStatusChange("local", 0);
+        return { ok: false, reason: "NAME_TAKEN" };
+      }
+      this.onStatusChange("local", 0);
+      return { ok: true, mode: "local" };
+    }
+    this.fb = fb;
+
+    const { db, uid, fs } = fb;
+    const cleanName = playerName.trim();
+    const playerKey = normalizePlayerKey(cleanName);
+    if (!playerKey) {
+      this.onStatusChange("local", 0);
+      return { ok: false, reason: "NAME_TAKEN" };
+    }
+
+    try {
+      const roomRef = fs.doc(db, "rooms", roomCode);
+      const playerRef = fs.doc(db, "rooms", roomCode, "players", playerKey);
+
+      const txResult = await fs.runTransaction(db, async (tx) => {
+        const roomSnap = await tx.get(roomRef);
+        if (!roomSnap.exists()) {
+          return { ok: false, reason: "ROOM_NOT_FOUND" };
+        }
+        const roomData = roomSnap.data();
+        const playerSnap = await tx.get(playerRef);
+
+        if (roomData.ownerNameKey === playerKey || playerSnap.exists()) {
+          return { ok: false, reason: "NAME_TAKEN" };
+        }
+
+        tx.set(playerRef, {
+          name: cleanName,
+          nameKey: playerKey,
+          uid,
+          isOwner: false,
+          isLocal: false,
+          joinedAt: fs.serverTimestamp(),
+        });
+
+        return { ok: true, roomData };
+      });
+
+      if (!txResult.ok) {
+        this.onStatusChange("local", 0);
+        return txResult;
+      }
+
+      const playersCol = fs.collection(db, "rooms", roomCode, "players");
+      const playersSnap = await fs.getDocs(playersCol);
+      const initialPlayers = sortPlayerDocs(playersSnap.docs);
+      if (!initialPlayers.some((n) => normalizePlayerKey(n) === playerKey)) {
+        initialPlayers.push(cleanName);
+      }
+
+      const rd = txResult.roomData;
+      const initialPayload = {
+        cfg: rd.cfg,
+        hostName: rd.ownerName,
+        currentCardId: rd.currentCardId || null,
+        cardIdx: rd.cardIdx || 0,
+        deckLength: rd.deckLength || 60,
+        players: initialPlayers,
+        activePlayerIdx: rd.activePlayerIdx || 0,
+        showFollowUp: Boolean(rd.showFollowUp),
+        showTwist: Boolean(rd.showTwist),
+      };
+
+      this.unsubRoom = fs.onSnapshot(
+        roomRef,
+        (docSnap) => {
+          if (!docSnap.exists()) return;
+          const d = docSnap.data();
+          this.onStateUpdate({
+            type: "FULL_SYNC",
+            payload: {
+              cfg: d.cfg,
+              hostName: d.ownerName,
+              currentCardId: d.currentCardId || null,
+              cardIdx: d.cardIdx || 0,
+              deckLength: d.deckLength || 60,
+              activePlayerIdx: d.activePlayerIdx || 0,
+              showFollowUp: Boolean(d.showFollowUp),
+              showTwist: Boolean(d.showTwist),
+            },
+          });
+        },
+        (err) => console.warn("Guest room listener error:", err)
+      );
+
+      this.unsubPlayers = fs.onSnapshot(
+        playersCol,
+        (qs) => {
+          const names = sortPlayerDocs(qs.docs);
+          if (this.onPlayersChange) this.onPlayersChange(names);
+        },
+        (err) => console.warn("Guest players listener error:", err)
+      );
+
+      this.onStatusChange("guest_live", Math.max(1, initialPlayers.length - 1));
+      return { ok: true, mode: "guest_live", payload: initialPayload };
+    } catch (err) {
+      console.warn("Firebase join failed:", err);
+      this.onStatusChange("local", 0);
+      return { ok: true, mode: "local" };
+    }
+  }
+
+  async addLocalPlayer(name) {
+    if (this._startPromise) await this._startPromise;
+    const cleanName = name.trim();
+    const playerKey = normalizePlayerKey(cleanName);
+    if (!playerKey || !this.fb || !this.isHost || !this.roomCode) {
+      return { ok: false, reason: "INVALID" };
+    }
+    const { db, uid, fs } = this.fb;
+    const roomRef = fs.doc(db, "rooms", this.roomCode);
+    const playerRef = fs.doc(db, "rooms", this.roomCode, "players", playerKey);
+
+    try {
+      return await fs.runTransaction(db, async (tx) => {
+        const roomSnap = await tx.get(roomRef);
+        const playerSnap = await tx.get(playerRef);
+        if (roomSnap.exists() && roomSnap.data().ownerNameKey === playerKey) {
+          return { ok: false, reason: "NAME_TAKEN" };
+        }
+        if (playerSnap.exists()) {
+          return { ok: false, reason: "NAME_TAKEN" };
+        }
+        tx.set(playerRef, {
+          name: cleanName,
+          nameKey: playerKey,
+          uid,
+          isOwner: false,
+          isLocal: true,
+          joinedAt: fs.serverTimestamp(),
+        });
+        return { ok: true };
+      });
+    } catch (err) {
+      console.warn("Add local player failed:", err);
+      return { ok: false, reason: "ERROR" };
+    }
+  }
+
+  async broadcastState(snapshot) {
+    if (this._startPromise) await this._startPromise;
+    if (!this.isHost || !this.fb || !this.roomCode) return;
+    const { db, fs } = this.fb;
+    try {
+      const roomRef = fs.doc(db, "rooms", this.roomCode);
+      await fs.updateDoc(roomRef, {
+        cfg: snapshot.cfg,
+        currentCardId: snapshot.currentCardId || null,
+        cardIdx: snapshot.cardIdx || 0,
+        deckLength: snapshot.deckLength || 60,
+        activePlayerIdx: snapshot.activePlayerIdx || 0,
+        showFollowUp: Boolean(snapshot.showFollowUp),
+        showTwist: Boolean(snapshot.showTwist),
+        updatedAt: fs.serverTimestamp(),
+      });
+    } catch (err) {
+      console.warn("Firebase broadcastState error:", err);
+    }
+  }
+
+  sendVoteToHost() {
+    // Cloud feedback writes directly to Firestore from every client; no relay needed.
+  }
+}
+
+/**
+ * Fallback P2P WebRTC room coordinator when Firebase is unavailable.
  */
 export class PeerRoomSync {
   constructor({ onValidateJoin, onStateUpdate, onRemoteVote, onStatusChange }) {
+    this.isCloud = false;
     this.peer = null;
     this.conns = new Map();
     this.hostConn = null;
@@ -185,12 +487,6 @@ export class PeerRoomSync {
     }
   }
 
-  /**
-   * Attempt authoritative join with Owner; resolves with:
-   * - { ok: true, mode: "guest_live", payload }
-   * - { ok: false, reason: "NAME_TAKEN" }
-   * - { ok: true, mode: "local" } if Host is offline/timed out after 4.5s
-   */
   joinGuest(roomCode, playerName, fallbackHostName = "") {
     this.destroy();
     this.isHost = false;
@@ -303,4 +599,11 @@ export class PeerRoomSync {
       } catch {}
     }
   }
+}
+
+export function createRoomSync(callbacks) {
+  if (isFirebaseConfigured()) {
+    return new FirebaseRoomSync(callbacks);
+  }
+  return new PeerRoomSync(callbacks);
 }

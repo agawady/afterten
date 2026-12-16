@@ -1,9 +1,10 @@
 # AfterTen · بعد العاشرة — Bilingual Hangout Question Database & Web App
 
-A **$0-cost, GitHub Pages-ready bilingual (English + Light Modern Arabic) social hangout game** backed by **10,600 curated questions**, **9 continuous mood sliders**, **5 strict comfort/boundary tiers**, **12 interest theme sprinkles**, and **built-in player feedback recording** (`👍` / `👎` / `Skip`).
+A **$0-cost, Firebase + GitHub Pages-ready bilingual (English + Light Modern Arabic) social hangout game** backed by **10,600 curated questions**, **9 continuous mood sliders**, **5 strict comfort/boundary tiers**, **12 interest theme sprinkles**, **real-time Firestore room sync**, and **cloud + local player feedback recording** (`👍` / `👎` / `Skip`).
 
-Live Web App URL (once GitHub Pages is enabled):
-**`https://agawady.github.io/afterten/`**
+Live Web App URLs:
+- **Primary (Firebase Hosting + Cloud Firestore Sync):** **`https://afterten-app.web.app/`**
+- **Mirror (GitHub Pages):** **`https://agawady.github.io/afterten/`**
 
 ---
 
@@ -12,11 +13,11 @@ Live Web App URL (once GitHub Pages is enabled):
 - **10,600 Curated Bilingual Questions (`docs/data/questions.min.json`):** Every card includes crisp spoken English, natural light modern Arabic (`الفصحى الخفيفة العصرية`), plus bilingual **Follow-Up** prompts and **Twist** variants.
 - **Simple Room Flow:**
   1. **Create Room:** Enter your name, pick who is playing (`Strangers`, `Coworkers`, `Casual Friends`, `Close Friends`, `Best Friends`, `Couples`, `Family`), choose one of **8 Mood Presets** or fine-tune any of the **9 Mood Sliders (`0–100`)**, and dial your **Comfort Ceiling (`Tier 1 Safe` → `Tier 5 No Limits`)**.
-  2. **Share & Join:** Copy your invite link (`?room=CODE#cfg=...`) or 6-character code. Everyone can join from their phone (via free WebRTC PeerJS sync + deterministic URL seed) or pass one phone around in **Pass-and-Play** mode.
-  3. **Live Tuning in the Room:** Adjust the 9 mood sliders or comfort level at any time during the hangout without restarting the room.
+  2. **Share & Join:** Copy your invite link (`?room=CODE#cfg=...`) or share just the 6-character code. Everyone joins via **Cloud Firestore real-time sync** with atomic duplicate-name protection and instant Owner-driven card updates (plus automatic WebRTC/URL-seed fallback offline).
+  3. **Live Tuning in the Room:** Owner can mix comfort tiers, switch play styles (`Everyone Answers` default, `Hot Seat`, `Smart Mix`), or adjust the 9 mood sliders live without restarting the room.
 - **Instant Language Toggle & Peek:** Switch the entire UI between **English (LTR)** and **العربية (RTL)** at any time, or tap **🌐** on any card to peek at its translation.
-- **Zero-Cost Feedback Recording (`👍 Love It` / `👎 Dislike` + reason / `⏭️ Skip`):**
-  - Stored instantly in browser `localStorage` (and automatically de-prioritizes skipped/disliked cards in future decks).
+- **Cloud + Local Feedback Recording (`👍 Love It` / `👎 Dislike` + reason / `⏭️ Skip`):**
+  - Stored automatically in **Cloud Firestore (`feedback/`)** and browser `localStorage` (de-prioritizing skipped/disliked cards in future decks).
   - Open **📊 Feedback** anytime to:
     - **Submit to GitHub Issues** in 1 click (`agawady/afterten/issues/new`) with structured JSON.
     - **Download JSON / CSV** and import straight into local SQLite via `scripts/import_feedback.py`.
@@ -24,13 +25,19 @@ Live Web App URL (once GitHub Pages is enabled):
 
 ---
 
-## GitHub Pages Setup (2 Clicks, $0 Cost)
+## Hosting & Deployment ($0 Cost)
 
+### Firebase Hosting + Firestore (Primary)
+```powershell
+firebase deploy --only hosting,firestore:rules --project afterten-app
+```
+
+### GitHub Pages Mirror
 1. Push this repository to GitHub (`main` branch).
 2. In your GitHub repo, open **Settings → Pages**:
    - **Source:** `Deploy from a branch`
    - **Branch:** `main` · **Folder:** `/docs`
-   - Click **Save** — your site goes live at `https://agawady.github.io/afterten/` within ~1 minute.
+   - Click **Save** — your mirror updates at `https://agawady.github.io/afterten/` within ~1 minute.
 
 ---
 
