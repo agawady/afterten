@@ -82,85 +82,120 @@
 
     <!-- CREATE ROOM VIEW -->
     <section id="viewCreate" class="view hidden">
-      <div class="section-head">
-        <button id="createBackBtn" class="btn btn-ghost btn-sm" type="button">← <span data-i18n="backHome">Back</span></button>
-        <div>
-          <h2 id="createTitle">Configure Your Room</h2>
-          <p id="createSub" class="muted">You become the room owner—only you control the sliders and advance cards.</p>
+      <div class="create-shell">
+        <div class="section-head">
+          <button id="createBackBtn" class="btn btn-ghost btn-sm" type="button">← <span data-i18n="backHome">Back</span></button>
+          <div>
+            <h2 id="createTitle">Start a Hangout Room</h2>
+            <p id="createSub" class="muted">Ready in 3 quick steps—you hold the controls as Room Owner.</p>
+          </div>
         </div>
-      </div>
 
-      <div class="create-layout">
         <div class="create-col">
-          <!-- Room Identity, Multi-Select Tiers & Play Style -->
+          <!-- Step 1: Host Identity -->
           <div class="glass-panel panel-pad">
-            <div class="form-row-2">
+            <div class="step-head">
+              <span class="step-num">1</span>
+              <h3 id="step1Title">Who’s Hosting?</h3>
+            </div>
+            <div class="form-row-2 mt-sm">
               <label class="field">
                 <span id="hostNameLabel">Your Name (Room Owner)</span>
-                <input id="hostNameInput" type="text" maxlength="32" placeholder="Ahmed" required />
+                <input id="hostNameInput" type="text" maxlength="32" placeholder="e.g. Ahmed" required />
               </label>
               <label class="field">
                 <span id="roomNameLabel">Room Name (optional)</span>
-                <input id="roomNameInput" type="text" maxlength="48" placeholder="Friday Rooftop" />
+                <input id="roomNameInput" type="text" maxlength="48" placeholder="e.g. Friday Rooftop" />
               </label>
             </div>
             <div id="createErrorBox" class="warn-box hidden"></div>
+          </div>
 
-            <div class="field mt-md">
-              <span id="groupWhoLabel">Who is playing?</span>
-              <div id="relationshipChips" class="chip-grid"></div>
+          <!-- Step 2: Pick Tonight's Vibe (Presets First!) -->
+          <div class="glass-panel panel-pad">
+            <div class="step-head">
+              <span class="step-num">2</span>
+              <h3 id="presetsLabel">Pick a Vibe Preset</h3>
+            </div>
+            <div id="presetsGrid" class="presets-grid"></div>
+          </div>
+
+          <!-- Step 3: Comfort Tiers & Play Style -->
+          <div class="glass-panel panel-pad">
+            <div class="step-head-between">
+              <div class="step-head">
+                <span class="step-num">3</span>
+                <h3 id="step3Title">Comfort Tiers &amp; Play Style</h3>
+              </div>
+              <span id="tiersSummaryBadge" class="summary-pill">T1 + T2 + T3 · 8,278</span>
             </div>
 
             <div class="field mt-md">
-              <span id="comfortLabel">Comfort Tiers (mix one or more)</span>
-              <span id="comfortHint" class="muted tiny-text">Tap multiple tiers to mix them (e.g. T4 + T5 only). At least 1 tier stays active.</span>
+              <span id="comfortLabel">Comfort Tiers (mix any)</span>
+              <span id="comfortHint" class="muted tiny-text">Tap tiers to mix them (e.g. T4 + T5 only). At least 1 stays on.</span>
               <div id="comfortSelector" class="tier-grid"></div>
             </div>
 
             <div class="field mt-md">
               <span id="playStyleLabel">Who Answers?</span>
-              <div id="playStyleGrid" class="playstyle-grid"></div>
+              <div id="playStyleGrid" class="playstyle-segmented"></div>
+              <p id="playStyleDescHint" class="muted tiny-text play-hint-line"></p>
             </div>
           </div>
 
-          <!-- Presets -->
-          <div class="glass-panel panel-pad">
-            <div class="panel-title-row">
-              <h3 id="presetsLabel">Quick Vibe Presets</h3>
+          <!-- Optional Collapsible Fine-Tuning -->
+          <div class="glass-panel advanced-card">
+            <button id="advancedToggleBtn" class="advanced-toggle" type="button" aria-expanded="false" aria-controls="advancedSetupPanel">
+              <div class="advanced-toggle-left">
+                <span class="adv-icon">🎛️</span>
+                <div>
+                  <div class="adv-title-line">
+                    <strong id="advancedTitle">Fine-Tune Sliders &amp; Filters</strong>
+                    <span id="advancedOptionalLabel" class="muted tiny-text">(Optional)</span>
+                  </div>
+                  <div id="advancedSummaryText" class="muted tiny-text">Casual Friends · 9 Sliders · All Topics</div>
+                </div>
+              </div>
+              <span id="advancedChevron" class="adv-chevron" aria-hidden="true">▾</span>
+            </button>
+
+            <div id="advancedSetupPanel" class="advanced-panel hidden">
+              <div class="field">
+                <span id="groupWhoLabel">Who is playing?</span>
+                <div id="relationshipChips" class="chip-grid"></div>
+              </div>
+
+              <div class="sliders-head-row mt-lg">
+                <h3 id="slidersTitle">9 Mood Sliders</h3>
+                <button id="resetSlidersBtn" class="btn btn-ghost btn-sm" type="button">↺ Reset Sliders</button>
+              </div>
+              <div id="createSlidersList" class="sliders-grid-2 mt-sm"></div>
+
+              <h3 id="categoriesTitle" class="mt-lg">Focus Categories (optional)</h3>
+              <div id="categoryChips" class="chip-grid mt-sm"></div>
+
+              <h3 id="themesTitle" class="mt-lg">Topic Sprinkles (~25% mix, optional)</h3>
+              <div id="themeChips" class="chip-grid mt-sm"></div>
             </div>
-            <div id="presetsGrid" class="presets-grid"></div>
-          </div>
-
-          <!-- Categories & Themes -->
-          <div class="glass-panel panel-pad">
-            <h3 id="categoriesTitle">Focus Categories (optional)</h3>
-            <div id="categoryChips" class="chip-grid mt-sm"></div>
-
-            <h3 id="themesTitle" class="mt-lg">Topic Sprinkles (~25% mix, optional)</h3>
-            <div id="themeChips" class="chip-grid mt-sm"></div>
           </div>
         </div>
 
-        <!-- Live Mood Sliders & Launch Sticky Panel -->
-        <aside class="create-side">
-          <div class="glass-panel panel-pad sticky-side">
-            <div class="panel-title-row">
-              <h3 id="slidersTitle">9 Mood Sliders</h3>
-              <span id="matchCounterPill" class="match-pill">10,600</span>
+        <!-- Sticky Bottom Launch Bar -->
+        <div class="launch-dock glass-panel">
+          <div class="launch-meta-row">
+            <span id="launchSummaryText" class="launch-summary">🛋️ Chill Hangout · T1+T2+T3</span>
+            <div class="launch-count-wrap">
+              <span id="matchCounterPill" class="match-pill">8,278</span>
+              <span id="matchingCardsLabel" class="muted tiny-text">questions ready</span>
             </div>
-            <p id="matchingCardsLabel" class="muted tiny-text">Matching questions in catalog</p>
-
-            <div id="createSlidersList" class="sliders-stack mt-md"></div>
-
-            <div id="tier5InlineHint" class="tier5-inline-hint hidden"></div>
-            <div id="noMatchesWarn" class="warn-box hidden"></div>
-
-            <button id="startRoomBtn" class="btn btn-primary btn-lg btn-block mt-lg" type="button">
-              <span>🚀</span>
-              <span id="dealDeckLabel">Open Room &amp; Deal Deck</span>
-            </button>
           </div>
-        </aside>
+          <div id="tier5InlineHint" class="tier5-inline-hint hidden"></div>
+          <div id="noMatchesWarn" class="warn-box hidden"></div>
+          <button id="startRoomBtn" class="btn btn-primary btn-lg btn-block" type="button">
+            <span>🚀</span>
+            <span id="dealDeckLabel">Open Room &amp; Start Playing</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -200,10 +235,10 @@
       <!-- Compact Room Bar -->
       <div class="room-bar glass-panel">
         <div class="room-bar-left">
-          <div class="room-code-badge">
+          <button id="roomCodeBadge" class="room-code-badge" type="button" title="Copy room code">
             <span class="room-code-text" id="roomCodeDisplay">XXXXXX</span>
             <span id="roomNameDisplay" class="room-name-sub"></span>
-          </div>
+          </button>
           <span id="roomOwnerBadge" class="owner-pill">👑 Owner: Ahmed</span>
           <span id="syncStatusPill" class="sync-pill">Pass-and-Play</span>
         </div>
@@ -254,6 +289,21 @@
 
       <!-- Main Question Card Stage -->
       <div class="stage-wrap">
+        <!-- Quick Invite Card shown to Owner while alone -->
+        <div id="soloInviteBanner" class="solo-invite-card glass-panel hidden">
+          <div class="solo-invite-info">
+            <div class="solo-invite-top">
+              <span id="soloInviteLead" class="muted tiny-text">Share room code</span>
+              <strong id="soloInviteCode" class="solo-code-chip">XXXXXX</strong>
+            </div>
+            <span id="soloInviteUrlNote" class="muted tiny-text">Friends join at afterten.web.app</span>
+          </div>
+          <div class="solo-invite-actions">
+            <button id="soloShareBtn" class="btn btn-primary btn-sm" type="button">🔗 <span id="soloShareLabel">Share / Copy Invite</span></button>
+            <button id="dismissInviteBtn" class="icon-close-sm" type="button" aria-label="Dismiss">✕</button>
+          </div>
+        </div>
+
         <article id="questionCard" class="question-card glass-panel">
           <div class="card-top-meta">
             <div id="playStylePill" class="turn-pill">

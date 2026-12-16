@@ -19,15 +19,34 @@ import {
   parseInviteFromURL,
 } from "./roomSync.js";
 
+const PLAYER_NAME_STORAGE_KEY = "afterten_player_name_v1";
+
+function getSavedPlayerName() {
+  try {
+    return (localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function savePlayerName(name) {
+  const clean = String(name || "").trim();
+  if (!clean) return;
+  try {
+    localStorage.setItem(PLAYER_NAME_STORAGE_KEY, clean);
+  } catch {}
+}
+
 const state = {
   lang: "en",
   view: "home", // home | create | join | room
+  advancedOpen: false,
   engine: null,
   taxonomy: {},
   feedback: new FeedbackStore(),
   createCfg: {
     roomName: "",
-    hostName: "Ahmed",
+    hostName: getSavedPlayerName(),
     relationship: "casual_friends",
     selectedTiers: [...PRESETS[0].selectedTiers],
     playStyle: "everyone_answers",
@@ -43,7 +62,8 @@ const state = {
     code: "",
     isHost: true,
     localOverride: false,
-    ownerName: "Ahmed",
+    inviteDismissed: false,
+    ownerName: "",
     cfg: null,
     deck: [],
     cardIdx: 0,
@@ -102,6 +122,14 @@ function switchView(nextView) {
   $(map[nextView]).classList.remove("hidden");
   setDocumentLanguageAndTier();
   renderCurrentView();
+  if (nextView === "join") {
+    const saved = getSavedPlayerName();
+    if (saved && !$("joinNameInput").value.trim()) $("joinNameInput").value = saved;
+    if ($("joinCodeInput").value.trim()) $("joinNameInput").focus();
+    else $("joinCodeInput").focus();
+  } else if (nextView === "create" && !$("hostNameInput").value.trim()) {
+    $("hostNameInput").focus();
+  }
 }
 
 const roomSync = createRoomSync({
@@ -232,6 +260,8 @@ function renderStaticI18n() {
 
   $("createTitle").textContent = t("createTitle");
   $("createSub").textContent = t("createSub");
+  $("step1Title").textContent = t("step1Title");
+  $("step3Title").textContent = t("step3Title");
   $("hostNameLabel").textContent = t("hostNameLabel");
   $("hostNameInput").placeholder = t("hostNamePlaceholder");
   $("roomNameLabel").textContent = t("roomNameLabel");
@@ -241,12 +271,18 @@ function renderStaticI18n() {
   $("comfortHint").textContent = t("comfortHint");
   $("playStyleLabel").textContent = t("playStyleLabel");
   $("presetsLabel").textContent = t("presetsLabel");
+  $("advancedTitle").textContent = t("advancedTitle");
+  $("advancedOptionalLabel").textContent = t("advancedOptional");
+  $("resetSlidersBtn").textContent = t("resetSlidersBtn");
   $("categoriesTitle").textContent = t("categoriesTitle");
   $("themesTitle").textContent = t("themesTitle");
   $("slidersTitle").textContent = t("slidersTitle");
   $("matchingCardsLabel").textContent = t("matchingCardsLabel");
   $("tier5InlineHint").textContent = t("tier5InlineHint");
   $("dealDeckLabel").textContent = t("dealDeckBtn");
+  $("soloInviteLead").textContent = t("soloInviteLead");
+  $("soloInviteUrlNote").textContent = t("soloInviteUrlNote");
+  $("soloShareLabel").textContent = t("soloShareBtn");
 
   $("tier5ModalTitle").textContent = t("tier5ModalTitle");
   $("tier5ModalBody").textContent = t("tier5ModalBody");
@@ -343,13 +379,37 @@ function toggleTierInArray(arr, level) {
   return [...arr, level].sort((a, b) => a - b);
 }
 
+function formatTiersCompact(tiers) {
+  const prefix = state.lang === "ar" ? "ت" : "T";
+  return [...tiers].sort((a, b) => a - b).map((n) => `${prefix}${n}`).join("+");
+}
+
 function updateCreateMatchCounter() {
   if (!state.engine) return;
-  const matches = state.engine.countMatches(state.createCfg);
+  const cfg = state.createCfg;
+  const matches = state.engine.countMatches(cfg);
   $("matchCounterPill").textContent = matches.toLocaleString();
+
+  const tiersText = formatTiersCompact(cfg.selectedTiers);
+  $("tiersSummaryBadge").textContent = `${tiersText} · ${matches.toLocaleString()} ${t("matchingCardsLabel")}`;
+
+  const preset = PRESETS.find((p) => p.id === cfg.presetId);
+  const vibeText = preset
+    ? `${preset.icon} ${state.lang === "ar" ? preset.ar : preset.en}`
+    : `🎛️ ${t("customVibeLabel")}`;
+  $("launchSummaryText").textContent = `${vibeText} · ${tiersText}`;
+
+  const rel = RELATIONSHIP_LABELS.find((r) => r.id === cfg.relationship);
+  const relText = rel ? (state.lang === "ar" ? rel.ar : rel.en) : "";
+  const topicCount = (cfg.categories?.length || 0) + (cfg.themes?.length || 0);
+  const topicText = topicCount > 0
+    ? (state.lang === "ar" ? `${topicCount} فلاتر محددة` : `${topicCount} filters active`)
+    : t("allTopicsLabel");
+  $("advancedSummaryText").textContent = `${relText} · ${t("slidersShortLabel")} · ${topicText}`;
+
   const warn = $("noMatchesWarn");
   const startBtn = $("startRoomBtn");
-  const hasT5 = state.createCfg.selectedTiers.includes(5);
+  const hasT5 = cfg.selectedTiers.includes(5);
   $("tier5InlineHint").classList.toggle("hidden", !hasT5 || matches === 0);
 
   if (matches === 0) {
@@ -406,33 +466,40 @@ function renderCreateView() {
     tierWrap.appendChild(btn);
   }
 
-  // Play Style selector (default Everyone Answers; Point & Vote omitted)
+  // Play Style segmented bar (default Everyone Answers)
   const psWrap = $("playStyleGrid");
   psWrap.innerHTML = "";
+  let activePs = PLAY_STYLES[0];
   for (const ps of PLAY_STYLES) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = `playstyle-card ${cfg.playStyle === ps.id ? "active" : ""}`;
-    card.innerHTML = `
-      <span class="playstyle-title">${ps.icon} ${state.lang === "ar" ? ps.ar : ps.en}</span>
-      <span class="playstyle-desc">${state.lang === "ar" ? ps.descAr : ps.descEn}</span>
-    `;
-    card.addEventListener("click", () => {
+    const isActive = cfg.playStyle === ps.id;
+    if (isActive) activePs = ps;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `playstyle-seg-btn ${isActive ? "active" : ""}`;
+    const defBadge = ps.id === "everyone_answers" ? `<span class="default-badge">${t("defaultBadge")}</span>` : "";
+    btn.innerHTML = `<span>${ps.icon} ${state.lang === "ar" ? ps.ar : ps.en}</span>${defBadge}`;
+    btn.addEventListener("click", () => {
       cfg.playStyle = ps.id;
       renderCreateView();
     });
-    psWrap.appendChild(card);
+    psWrap.appendChild(btn);
   }
+  $("playStyleDescHint").textContent = state.lang === "ar" ? activePs.descAr : activePs.descEn;
 
-  // Presets
+  // Presets (shown first with Default badge & tier pill)
   const presetsWrap = $("presetsGrid");
   presetsWrap.innerHTML = "";
   for (const p of PRESETS) {
     const card = document.createElement("button");
     card.type = "button";
     card.className = `preset-card ${cfg.presetId === p.id ? "active" : ""}`;
+    const tierBadge = `<span class="preset-tier-pill">${formatTiersCompact(p.selectedTiers)}</span>`;
+    const defBadge = p.id === "chill_hangout" ? `<span class="default-badge">${t("defaultBadge")}</span>` : "";
     card.innerHTML = `
-      <span class="preset-head"><span>${p.icon}</span><span>${state.lang === "ar" ? p.ar : p.en}</span></span>
+      <div class="preset-top-row">
+        <span class="preset-head"><span>${p.icon}</span><span>${state.lang === "ar" ? p.ar : p.en}</span></span>
+        <span class="preset-tags">${defBadge}${tierBadge}</span>
+      </div>
       <span class="preset-desc">${state.lang === "ar" ? p.descAr : p.descEn}</span>
     `;
     card.addEventListener("click", () => {
@@ -447,6 +514,9 @@ function renderCreateView() {
     });
     presetsWrap.appendChild(card);
   }
+
+  $("advancedToggleBtn").setAttribute("aria-expanded", String(state.advancedOpen));
+  $("advancedSetupPanel").classList.toggle("hidden", !state.advancedOpen);
 
   // Categories
   const catWrap = $("categoryChips");
@@ -535,6 +605,7 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
     code,
     isHost,
     localOverride: false,
+    inviteDismissed: false,
     ownerName: normalizedCfg.hostName || "Owner",
     cfg: normalizedCfg,
     deck,
@@ -601,12 +672,17 @@ function renderSyncAndPermissions() {
   } else {
     guestBanner.classList.add("hidden");
   }
+
+  const showSoloInvite = isAdmin && r.isHost && r.players.length <= 1 && !r.inviteDismissed;
+  $("soloInviteBanner").classList.toggle("hidden", !showSoloInvite);
+  $("soloInviteCode").textContent = r.code;
 }
 
 function renderRoomPlayers() {
   const r = state.room;
   const isAdmin = canControlRoom();
   $("playersCountBadge").textContent = String(r.players.length);
+  $("soloInviteBanner").classList.toggle("hidden", !(isAdmin && r.isHost && r.players.length <= 1 && !r.inviteDismissed));
   const roster = $("playersRoster");
   roster.innerHTML = "";
   r.players.forEach((name, idx) => {
@@ -956,6 +1032,7 @@ function bindEvents() {
       $("hostNameInput").focus();
       return;
     }
+    savePlayerName(hostName);
     if (state.createCfg.selectedTiers.includes(5)) {
       renderStaticI18n();
       $("tier5ConfirmModal").classList.remove("hidden");
@@ -978,6 +1055,23 @@ function bindEvents() {
       return;
     }
     launchHostRoom(state.createCfg);
+  });
+
+  $("advancedToggleBtn").addEventListener("click", () => {
+    state.advancedOpen = !state.advancedOpen;
+    $("advancedToggleBtn").setAttribute("aria-expanded", String(state.advancedOpen));
+    $("advancedSetupPanel").classList.toggle("hidden", !state.advancedOpen);
+  });
+
+  $("resetSlidersBtn").addEventListener("click", () => {
+    const preset = PRESETS.find((p) => p.id === state.createCfg.presetId) || PRESETS[0];
+    state.createCfg.sliders = [...preset.sliders];
+    renderCreateView();
+    showToast(t("slidersResetToast"));
+  });
+
+  $("joinCodeInput").addEventListener("input", (e) => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   });
 
   $("tier5ConfirmModal").addEventListener("click", (e) => {
@@ -1019,6 +1113,7 @@ function bindEvents() {
       return;
     }
 
+    savePlayerName(name);
     openRoom({
       code,
       cfg,
@@ -1029,13 +1124,41 @@ function bindEvents() {
     });
   });
 
-  $("copyInviteBtn").addEventListener("click", async () => {
+  const shareInviteAction = async () => {
     const url = buildInviteURL(state.room.code, state.room.cfg);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `AfterTen · ${state.room.code}`,
+          text: `${state.room.ownerName} invited you to AfterTen! Code: ${state.room.code}`,
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
     try {
       await navigator.clipboard.writeText(url);
       showToast(t("copiedToast"));
     } catch {
       showToast(url);
+    }
+  };
+
+  $("copyInviteBtn").addEventListener("click", shareInviteAction);
+  $("soloShareBtn").addEventListener("click", shareInviteAction);
+  $("dismissInviteBtn").addEventListener("click", () => {
+    state.room.inviteDismissed = true;
+    $("soloInviteBanner").classList.add("hidden");
+  });
+  $("roomCodeBadge").addEventListener("click", async () => {
+    if (!state.room.code) return;
+    try {
+      await navigator.clipboard.writeText(state.room.code);
+      showToast(t("codeCopiedToast").replace("{code}", state.room.code));
+    } catch {
+      showToast(state.room.code);
     }
   });
 
