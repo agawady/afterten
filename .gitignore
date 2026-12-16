@@ -1,0 +1,21 @@
+# Python & environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Large local SQLite & raw/production dumps (>25-80 MB) — web app uses docs/data/questions.min.json (6.5 MB)
+/data/
+/deliverables/questions_production.sqlite
+/deliverables/questions_production.json
+/logs/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

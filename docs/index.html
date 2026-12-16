@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-tier="3">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Majlis · مجلس — Bilingual Hangout Question Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <button id="brandBtn" class="brand" type="button">
+        <span class="brand-orb"></span>
+        <span class="brand-text">
+          <strong id="brandTitle">Majlis</strong>
+          <small id="brandSub">Bilingual Hangout Deck</small>
+        </span>
+      </button>
+
+      <div class="topbar-actions">
+        <button id="langToggleBtn" class="pill-btn lang-btn" type="button" aria-label="Switch Language">
+          <span id="langToggleLabel">العربية</span>
+        </button>
+        <button id="openFeedbackBtn" class="pill-btn" type="button">
+          <span>📊</span>
+          <span id="navFeedbackLabel">Feedback</span>
+          <span id="feedbackBadge" class="badge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-wrap">
+    <!-- Loading Banner -->
+    <div id="loadingBanner" class="loading-banner">
+      <span class="spinner"></span>
+      <span id="loadingText">Loading 10,600 bilingual questions…</span>
+    </div>
+
+    <!-- HOME VIEW -->
+    <section id="viewHome" class="view">
+      <div class="hero">
+        <div id="heroBadge" class="hero-badge">10,600 Curated Bilingual Questions · EN &amp; العربية</div>
+        <h1 id="heroTitle" class="hero-title">Conversations worth staying up late for.</h1>
+        <p id="heroDesc" class="hero-desc">Set your group’s comfort level, dial in 9 live mood sliders, share a room code, and pass the turn—or sync live across phones.</p>
+        <div class="hero-ctas">
+          <button id="goCreateBtn" class="btn btn-primary btn-lg" type="button">
+            <span>✦</span>
+            <span id="ctaCreateLabel">Create a Room</span>
+          </button>
+          <button id="goJoinBtn" class="btn btn-secondary btn-lg" type="button">
+            <span>#</span>
+            <span id="ctaJoinLabel">Join with Room Code</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="features-grid">
+        <article class="glass-panel feature-card">
+          <div class="feature-icon">🎛️</div>
+          <h3 id="feature1Title">9 Live Mood Sliders</h3>
+          <p id="feature1Desc">Fine-tune depth, humor, controversy, pace, and spice on the fly.</p>
+        </article>
+        <article class="glass-panel feature-card">
+          <div class="feature-icon">🛡️</div>
+          <h3 id="feature2Title">5 Safety Comfort Tiers</h3>
+          <p id="feature2Desc">Strict boundary isolation keeps coworker mode 100% safe and Tier 5 truly unfiltered.</p>
+        </article>
+        <article class="glass-panel feature-card">
+          <div class="feature-icon">🌐</div>
+          <h3 id="feature3Title">Instant EN ↔ Arabic</h3>
+          <p id="feature3Desc">Read every question, follow-up, and twist in crisp spoken English or light modern Arabic.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- CREATE ROOM VIEW -->
+    <section id="viewCreate" class="view hidden">
+      <div class="section-head">
+        <button id="createBackBtn" class="btn btn-ghost btn-sm" type="button">← <span data-i18n="backHome">Back</span></button>
+        <div>
+          <h2 id="createTitle">Configure Your Room</h2>
+          <p id="createSub" class="muted">Pick a vibe preset in one tap, or tune every slider manually.</p>
+        </div>
+      </div>
+
+      <div class="create-layout">
+        <div class="create-col">
+          <!-- Room Identity -->
+          <div class="glass-panel panel-pad">
+            <div class="form-row-2">
+              <label class="field">
+                <span id="hostNameLabel">Your Name</span>
+                <input id="hostNameInput" type="text" maxlength="32" placeholder="Ahmed" />
+              </label>
+              <label class="field">
+                <span id="roomNameLabel">Room Name (optional)</span>
+                <input id="roomNameInput" type="text" maxlength="48" placeholder="Friday Rooftop" />
+              </label>
+            </div>
+
+            <div class="field mt-md">
+              <span id="groupWhoLabel">Who is playing?</span>
+              <div id="relationshipChips" class="chip-grid"></div>
+            </div>
+
+            <div class="field mt-md">
+              <span id="comfortLabel">Comfort Ceiling</span>
+              <div id="comfortSelector" class="tier-grid"></div>
+              <div id="tier5Guard" class="tier5-guard hidden">
+                <p id="tier5WarningText"></p>
+                <label class="checkbox-row">
+                  <input id="tier5ConfirmCheck" type="checkbox" />
+                  <span id="tier5ConfirmLabel">Yes, unlock Tier 5 No Limits</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Presets -->
+          <div class="glass-panel panel-pad">
+            <div class="panel-title-row">
+              <h3 id="presetsLabel">Quick Vibe Presets</h3>
+            </div>
+            <div id="presetsGrid" class="presets-grid"></div>
+          </div>
+
+          <!-- Categories & Themes -->
+          <div class="glass-panel panel-pad">
+            <h3 id="categoriesTitle">Focus Categories (optional)</h3>
+            <div id="categoryChips" class="chip-grid mt-sm"></div>
+
+            <h3 id="themesTitle" class="mt-lg">Topic Sprinkles (~25% mix, optional)</h3>
+            <div id="themeChips" class="chip-grid mt-sm"></div>
+          </div>
+        </div>
+
+        <!-- Live Mood Sliders & Launch Sticky Panel -->
+        <aside class="create-side">
+          <div class="glass-panel panel-pad sticky-side">
+            <div class="panel-title-row">
+              <h3 id="slidersTitle">9 Mood Sliders</h3>
+              <span id="matchCounterPill" class="match-pill">10,600</span>
+            </div>
+            <p id="matchingCardsLabel" class="muted tiny-text">Matching questions in catalog</p>
+
+            <div id="createSlidersList" class="sliders-stack mt-md"></div>
+
+            <div id="noMatchesWarn" class="warn-box hidden"></div>
+
+            <button id="startRoomBtn" class="btn btn-primary btn-lg btn-block mt-lg" type="button">
+              <span>🚀</span>
+              <span id="dealDeckLabel">Open Room &amp; Deal Deck</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- JOIN ROOM VIEW -->
+    <section id="viewJoin" class="view hidden">
+      <div class="join-wrap">
+        <button id="joinBackBtn" class="btn btn-ghost btn-sm mb-md" type="button">← <span data-i18n="backHome">Back</span></button>
+        <div class="glass-panel panel-pad-lg">
+          <h2 id="joinTitle">Join a Hangout Room</h2>
+          <p id="joinSub" class="muted">Enter the 6-character code or open a friend’s invite link.</p>
+          <div id="joinInvitePreview" class="invite-preview hidden"></div>
+
+          <form id="joinForm" class="mt-md">
+            <label class="field">
+              <span id="roomCodeLabel">Room Code</span>
+              <input id="joinCodeInput" type="text" maxlength="8" autocomplete="off" placeholder="X7K9M2" class="code-input" required />
+            </label>
+            <label class="field mt-md">
+              <span id="playerNameLabel">Your Name</span>
+              <input id="joinNameInput" type="text" maxlength="32" placeholder="Sara" required />
+            </label>
+            <button id="joinSubmitBtn" class="btn btn-primary btn-lg btn-block mt-lg" type="submit">
+              <span id="joinSubmitLabel">Enter Room</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE GAME ROOM VIEW -->
+    <section id="viewRoom" class="view hidden">
+      <!-- Compact Room Bar -->
+      <div class="room-bar glass-panel">
+        <div class="room-bar-left">
+          <div class="room-code-badge">
+            <span class="room-code-text" id="roomCodeDisplay">XXXXXX</span>
+            <span id="roomNameDisplay" class="room-name-sub"></span>
+          </div>
+          <span id="syncStatusPill" class="sync-pill">Pass-and-Play</span>
+        </div>
+        <div class="room-bar-right">
+          <button id="copyInviteBtn" class="btn btn-ghost btn-sm" type="button">
+            <span>🔗</span>
+            <span id="copyInviteLabel">Copy Invite Link</span>
+          </button>
+          <button id="togglePlayersBtn" class="btn btn-ghost btn-sm" type="button">
+            <span>👥</span>
+            <span id="playersBtnLabel">Players</span>
+            <span id="playersCountBadge" class="badge">1</span>
+          </button>
+          <button id="toggleSlidersBtn" class="btn btn-ghost btn-sm" type="button">
+            <span>🎛️</span>
+            <span id="slidersDrawerLabel">Mood Sliders</span>
+          </button>
+          <button id="leaveRoomBtn" class="btn btn-ghost btn-sm danger-text" type="button">
+            <span id="leaveRoomLabel">Leave</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Expandable Players Drawer -->
+      <div id="playersDrawer" class="glass-panel drawer hidden">
+        <div class="drawer-head">
+          <h3 id="playersTitle">Players at the Table</h3>
+          <span id="hotSeatHint" class="muted tiny-text">Tap a player to put them in the spotlight turn.</span>
+        </div>
+        <div id="playersRoster" class="roster-chips mt-sm"></div>
+        <form id="addPlayerForm" class="inline-form mt-sm">
+          <input id="addPlayerInput" type="text" maxlength="32" placeholder="Add local player name..." />
+          <button id="addPlayerBtn" class="btn btn-secondary btn-sm" type="submit">Add</button>
+        </form>
+      </div>
+
+      <!-- Expandable Live Sliders Drawer -->
+      <div id="slidersDrawer" class="glass-panel drawer hidden">
+        <div class="drawer-head">
+          <h3 id="liveSlidersHeading">Live Room Mood Tuning</h3>
+          <div id="liveTierMini" class="tier-mini-row"></div>
+        </div>
+        <div id="roomSlidersList" class="sliders-grid-compact mt-sm"></div>
+      </div>
+
+      <!-- Main Question Card Stage -->
+      <div class="stage-wrap">
+        <article id="questionCard" class="question-card glass-panel">
+          <div class="card-top-meta">
+            <div class="turn-pill">
+              <span class="turn-dot"></span>
+              <span id="turnPrefix">Turn:</span>
+              <strong id="activePlayerName">Ahmed</strong>
+            </div>
+            <div class="card-progress">
+              <span id="cardCounterText">1 / 60</span>
+            </div>
+          </div>
+
+          <div class="card-badges" id="cardBadges"></div>
+
+          <div class="card-body">
+            <h1 id="cardQuestionText" class="card-question-text">Loading question…</h1>
+            <p id="cardPeekText" class="card-peek-text hidden"></p>
+          </div>
+
+          <div class="card-toggles">
+            <button id="peekLangBtn" class="chip-action" type="button">🌐 عربي</button>
+            <button id="toggleFollowUpBtn" class="chip-action" type="button">💬 Follow-Up</button>
+            <button id="toggleTwistBtn" class="chip-action" type="button">⚡ Twist</button>
+            <button id="toggleDnaBtn" class="chip-action" type="button">ⓘ Card DNA</button>
+          </div>
+
+          <div id="followUpPanel" class="card-reveal hidden"></div>
+          <div id="twistPanel" class="card-reveal hidden"></div>
+          <div id="dnaPanel" class="card-reveal dna-panel hidden"></div>
+        </article>
+
+        <!-- Feedback & Turn Action Dock -->
+        <div class="action-dock">
+          <div class="vote-group">
+            <button id="voteDownBtn" class="vote-btn vote-down" type="button" title="Dislike (D)">
+              <span class="vote-emoji">👎</span>
+              <span id="dislikeBtnLabel">Dislike</span>
+            </button>
+            <button id="voteSkipBtn" class="vote-btn vote-skip" type="button" title="Skip (S)">
+              <span class="vote-emoji">⏭️</span>
+              <span id="skipBtnLabel">Skip</span>
+            </button>
+            <button id="voteUpBtn" class="vote-btn vote-up" type="button" title="Love It (U)">
+              <span class="vote-emoji">👍</span>
+              <span id="loveBtnLabel">Love It</span>
+            </button>
+          </div>
+
+          <div class="nav-group">
+            <button id="prevCardBtn" class="btn btn-ghost" type="button">← Prev</button>
+            <button id="nextCardBtn" class="btn btn-primary" type="button">Next Card →</button>
+          </div>
+        </div>
+
+        <!-- Optional Dislike Reason Chips -->
+        <div id="dislikeReasonBar" class="dislike-reason-bar glass-panel hidden">
+          <span id="whyDislikeLabel" class="muted tiny-text">Quick note (optional):</span>
+          <div id="dislikeReasonChips" class="chip-grid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FEEDBACK INSIGHTS MODAL -->
+  <div id="feedbackModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-panel">
+      <div class="modal-head">
+        <div>
+          <h2 id="feedbackModalTitle">Question Feedback &amp; Insights</h2>
+          <p id="feedbackModalSub" class="muted tiny-text"></p>
+        </div>
+        <button id="closeFeedbackBtn" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="stats-grid-4 mt-md">
+        <div class="stat-box up">
+          <strong id="statUp">0</strong>
+          <span id="statUpLabel">Loved</span>
+        </div>
+        <div class="stat-box down">
+          <strong id="statDown">0</strong>
+          <span id="statDownLabel">Disliked</span>
+        </div>
+        <div class="stat-box skip">
+          <strong id="statSkip">0</strong>
+          <span id="statSkipLabel">Skipped</span>
+        </div>
+        <div class="stat-box total">
+          <strong id="statTotal">0</strong>
+          <span id="statTotalLabel">Total Rated</span>
+        </div>
+      </div>
+
+      <div class="modal-actions mt-md">
+        <button id="submitGithubBtn" class="btn btn-primary btn-sm" type="button">🚀 <span id="submitGithubLabel">Submit to GitHub Issues</span></button>
+        <button id="exportJsonBtn" class="btn btn-secondary btn-sm" type="button">⬇ <span id="exportJsonLabel">Download JSON</span></button>
+        <button id="exportCsvBtn" class="btn btn-secondary btn-sm" type="button">📄 <span id="exportCsvLabel">Download CSV</span></button>
+        <button id="clearFeedbackBtn" class="btn btn-ghost btn-sm danger-text" type="button"><span id="clearFeedbackLabel">Reset Local Data</span></button>
+      </div>
+
+      <h3 id="recentFeedbackTitle" class="mt-lg">Recent Rated Questions</h3>
+      <div id="feedbackList" class="feedback-list mt-sm"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
