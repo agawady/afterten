@@ -4,6 +4,7 @@ import {
   DISLIKE_REASONS,
   I18N,
   MECHANIC_LABELS,
+  PLAY_STYLES,
   PRESETS,
   RELATIONSHIP_LABELS,
   SLIDER_META,
@@ -28,8 +29,8 @@ const state = {
     roomName: "",
     hostName: "Ahmed",
     relationship: "casual_friends",
-    maxTier: 3,
-    tier5Unlocked: false,
+    selectedTiers: [...PRESETS[0].selectedTiers],
+    playStyle: "everyone_answers",
     presetId: "chill_hangout",
     sliders: [...PRESETS[0].sliders],
     categories: [],
@@ -41,6 +42,8 @@ const state = {
     active: false,
     code: "",
     isHost: true,
+    localOverride: false,
+    ownerName: "Ahmed",
     cfg: null,
     deck: [],
     cardIdx: 0,
@@ -72,15 +75,22 @@ function showToast(msg) {
   showToast._timer = setTimeout(() => el.classList.add("hidden"), 2600);
 }
 
+function canControlRoom() {
+  return state.room.isHost || state.room.localOverride;
+}
+
 function setDocumentLanguageAndTier() {
   const html = document.documentElement;
   html.lang = state.lang;
   html.dir = state.lang === "ar" ? "rtl" : "ltr";
 
-  const tier = state.view === "room" && state.room.deck[state.room.cardIdx]
-    ? state.room.deck[state.room.cardIdx].tierLevel
-    : state.createCfg.maxTier;
-  html.setAttribute("data-tier", String(tier || 3));
+  let tier = 3;
+  if (state.view === "room" && state.room.deck[state.room.cardIdx]) {
+    tier = state.room.deck[state.room.cardIdx].tierLevel;
+  } else if (state.createCfg.selectedTiers.length) {
+    tier = Math.max(...state.createCfg.selectedTiers);
+  }
+  html.setAttribute("data-tier", String(tier));
 }
 
 function switchView(nextView) {
@@ -95,14 +105,24 @@ function switchView(nextView) {
 }
 
 const roomSync = new PeerRoomSync({
+  onValidateJoin(name) {
+    const clean = name.trim().toLowerCase();
+    const exists = state.room.players.some((p) => p.trim().toLowerCase() === clean);
+    if (exists) return { ok: false, reason: "NAME_TAKEN" };
+    if (!state.room.players.includes(name.trim())) {
+      state.room.players.push(name.trim());
+      renderRoomPlayers();
+    }
+    return { ok: true };
+  },
   onStatusChange(mode, peerCount) {
     state.room.syncMode = mode;
     state.room.peerCount = peerCount;
-    renderSyncBadge();
+    if (state.view === "room") renderSyncAndPermissions();
   },
   onRemoteVote(vote) {
     if (vote && vote.question_id && state.engine) {
-      const q = state.engine.questions.find((x) => x.id === vote.question_id) || {
+      const q = state.engine.byId.get(vote.question_id) || {
         id: vote.question_id,
         text_en: vote.text_en || "",
         text_ar: vote.text_ar || "",
@@ -121,45 +141,67 @@ const roomSync = new PeerRoomSync({
     }
   },
   onStateUpdate(msg) {
-    if (msg.type === "PLAYER_JOINED" && state.room.isHost) {
-      if (!state.room.players.includes(msg.name)) {
-        state.room.players.push(msg.name);
-        renderRoomPlayers();
-      }
-    } else if (msg.type === "FULL_SYNC" && !state.room.isHost && msg.payload) {
-      const p = msg.payload;
-      if (p.cfg && state.engine) {
-        const cfgChanged = JSON.stringify(p.cfg) !== JSON.stringify(state.room.cfg);
-        state.room.cfg = p.cfg;
-        if (cfgChanged) {
-          state.room.deck = state.engine.buildDeck(p.cfg, {
-            deckSize: 60,
-            deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
-          });
-        }
-      }
-      if (Array.isArray(p.players)) state.room.players = p.players;
-      if (typeof p.cardIdx === "number") {
-        if (p.cardIdx !== state.room.cardIdx) {
-          state.room.showFollowUp = false;
-          state.room.showTwist = false;
-          state.room.showDna = false;
-          state.room.showDislikeReasons = false;
-        }
-        state.room.cardIdx = p.cardIdx;
-      }
-      if (typeof p.activePlayerIdx === "number") state.room.activePlayerIdx = p.activePlayerIdx;
-      renderRoomView();
+    if (msg.type === "FULL_SYNC" && !state.room.isHost && !state.room.localOverride && msg.payload) {
+      applyHostSnapshot(msg.payload);
     }
   },
 });
 
+function applyHostSnapshot(p) {
+  const r = state.room;
+  if (p.cfg && state.engine) {
+    const cfgChanged = JSON.stringify(p.cfg) !== JSON.stringify(r.cfg);
+    r.cfg = p.cfg;
+    if (p.cfg.hostName) r.ownerName = p.cfg.hostName;
+    if (cfgChanged) {
+      r.deck = state.engine.buildDeck(p.cfg, {
+        deckSize: 60,
+        deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
+      });
+    }
+  }
+  if (Array.isArray(p.players)) r.players = p.players;
+  if (p.hostName) r.ownerName = p.hostName;
+  if (typeof p.activePlayerIdx === "number") r.activePlayerIdx = p.activePlayerIdx;
+
+  // Authoritative card sync via currentCardId so everyone sees the exact same card instantly
+  let nextIdx = typeof p.cardIdx === "number" ? p.cardIdx : r.cardIdx;
+  if (p.currentCardId && state.engine) {
+    const idxInDeck = r.deck.findIndex((q) => q.id === p.currentCardId);
+    if (idxInDeck >= 0) {
+      nextIdx = idxInDeck;
+    } else {
+      const exactQ = state.engine.byId.get(p.currentCardId);
+      if (exactQ) {
+        r.deck[nextIdx] = exactQ;
+      }
+    }
+  }
+
+  if (nextIdx !== r.cardIdx) {
+    r.cardIdx = nextIdx;
+    r.showDna = false;
+    r.showDislikeReasons = false;
+  }
+  if (typeof p.showFollowUp === "boolean") r.showFollowUp = p.showFollowUp;
+  if (typeof p.showTwist === "boolean") r.showTwist = p.showTwist;
+
+  renderRoomView();
+}
+
 function getRoomSnapshot() {
+  const r = state.room;
+  const current = r.deck[r.cardIdx];
   return {
-    cfg: state.room.cfg,
-    cardIdx: state.room.cardIdx,
-    players: state.room.players,
-    activePlayerIdx: state.room.activePlayerIdx,
+    cfg: r.cfg,
+    hostName: r.ownerName,
+    currentCardId: current ? current.id : null,
+    cardIdx: r.cardIdx,
+    deckLength: r.deck.length,
+    players: r.players,
+    activePlayerIdx: r.activePlayerIdx,
+    showFollowUp: r.showFollowUp,
+    showTwist: r.showTwist,
   };
 }
 
@@ -190,20 +232,27 @@ function renderStaticI18n() {
   $("roomNameInput").placeholder = t("roomNamePlaceholder");
   $("groupWhoLabel").textContent = t("groupWhoLabel");
   $("comfortLabel").textContent = t("comfortLabel");
-  $("tier5WarningText").textContent = t("tier5Warning");
-  $("tier5ConfirmLabel").textContent = t("tier5Confirm");
+  $("comfortHint").textContent = t("comfortHint");
+  $("playStyleLabel").textContent = t("playStyleLabel");
   $("presetsLabel").textContent = t("presetsLabel");
   $("categoriesTitle").textContent = t("categoriesTitle");
   $("themesTitle").textContent = t("themesTitle");
   $("slidersTitle").textContent = t("slidersTitle");
   $("matchingCardsLabel").textContent = t("matchingCardsLabel");
+  $("tier5InlineHint").textContent = t("tier5InlineHint");
   $("dealDeckLabel").textContent = t("dealDeckBtn");
+
+  $("tier5ModalTitle").textContent = t("tier5ModalTitle");
+  $("tier5ModalBody").textContent = t("tier5ModalBody");
+  $("tier5ConfirmGoLabel").textContent = t("tier5ModalConfirm");
+  $("tier5DropGoLabel").textContent = t("tier5ModalDrop");
 
   $("joinTitle").textContent = t("joinTitle");
   $("joinSub").textContent = t("joinSub");
   $("roomCodeLabel").textContent = t("roomCodeLabel");
   $("playerNameLabel").textContent = t("playerNameLabel");
   $("joinSubmitLabel").textContent = t("joinSubmitBtn");
+  $("joinStatusText").textContent = t("joiningHostMsg");
 
   document.querySelectorAll("[data-i18n='backHome']").forEach((el) => {
     el.textContent = t("backHome");
@@ -218,7 +267,6 @@ function renderStaticI18n() {
   $("addPlayerInput").placeholder = t("addPlayerPlaceholder");
   $("addPlayerBtn").textContent = t("addPlayerBtn");
 
-  $("turnPrefix").textContent = t("turnOf");
   $("peekLangBtn").textContent = t("peekOtherLang");
   $("toggleFollowUpBtn").textContent = t("followUpBtn");
   $("toggleTwistBtn").textContent = t("twistBtn");
@@ -228,6 +276,7 @@ function renderStaticI18n() {
   $("loveBtnLabel").textContent = t("loveBtn");
   $("prevCardBtn").textContent = t("prevCardBtn");
   $("nextCardBtn").textContent = t("nextCardBtn");
+  $("guestSwitchLocalBtn").textContent = t("guestSwitchLocalBtn");
   $("whyDislikeLabel").textContent = t("whyDislikePrompt");
 
   $("feedbackModalTitle").textContent = t("feedbackTitle");
@@ -279,20 +328,31 @@ function renderSliderItem(meta, val, onChange) {
   return wrap;
 }
 
+function toggleTierInArray(arr, level) {
+  const has = arr.includes(level);
+  if (has) {
+    if (arr.length <= 1) return arr; // keep at least 1 active
+    return arr.filter((x) => x !== level);
+  }
+  return [...arr, level].sort((a, b) => a - b);
+}
+
 function updateCreateMatchCounter() {
   if (!state.engine) return;
   const matches = state.engine.countMatches(state.createCfg);
   $("matchCounterPill").textContent = matches.toLocaleString();
   const warn = $("noMatchesWarn");
   const startBtn = $("startRoomBtn");
-  const t5Blocked = state.createCfg.maxTier === 5 && !state.createCfg.tier5Unlocked;
+  const hasT5 = state.createCfg.selectedTiers.includes(5);
+  $("tier5InlineHint").classList.toggle("hidden", !hasT5 || matches === 0);
+
   if (matches === 0) {
     warn.textContent = t("noMatchesWarn");
     warn.classList.remove("hidden");
     startBtn.disabled = true;
   } else {
     warn.classList.add("hidden");
-    startBtn.disabled = t5Blocked;
+    startBtn.disabled = false;
   }
 }
 
@@ -311,37 +371,51 @@ function renderCreateView() {
     btn.textContent = state.lang === "ar" ? r.ar : r.en;
     btn.addEventListener("click", () => {
       cfg.relationship = r.id;
-      if ((r.id === "strangers" || r.id === "coworkers") && cfg.maxTier > 2) {
-        cfg.maxTier = 1;
+      if ((r.id === "strangers" || r.id === "coworkers") && cfg.selectedTiers.some((x) => x > 2)) {
+        cfg.selectedTiers = [1];
       }
+      setDocumentLanguageAndTier();
       renderCreateView();
     });
     relWrap.appendChild(btn);
   }
 
-  // Comfort Tier selector
+  // Multi-select Comfort Tier buttons
   const tierWrap = $("comfortSelector");
   tierWrap.innerHTML = "";
   for (const bm of BOUNDARY_META) {
+    const active = cfg.selectedTiers.includes(bm.level);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `tier-btn ${cfg.maxTier === bm.level ? "active" : ""}`;
+    btn.className = `tier-btn ${active ? "active" : ""}`;
     btn.style.setProperty("--t-color", bm.color);
-    btn.textContent = state.lang === "ar" ? `ت${bm.level} · ${bm.shortAr}` : `T${bm.level} · ${bm.shortEn}`;
+    const label = state.lang === "ar" ? `ت${bm.level} · ${bm.shortAr}` : `T${bm.level} · ${bm.shortEn}`;
+    btn.innerHTML = `<span>${label}</span><span class="tier-check">${active ? "✓" : "+"}</span>`;
     btn.addEventListener("click", () => {
-      cfg.maxTier = bm.level;
+      cfg.selectedTiers = toggleTierInArray(cfg.selectedTiers, bm.level);
+      cfg.presetId = "custom";
       setDocumentLanguageAndTier();
       renderCreateView();
     });
     tierWrap.appendChild(btn);
   }
 
-  const guard = $("tier5Guard");
-  if (cfg.maxTier === 5) {
-    guard.classList.remove("hidden");
-    $("tier5ConfirmCheck").checked = cfg.tier5Unlocked;
-  } else {
-    guard.classList.add("hidden");
+  // Play Style selector (default Everyone Answers; Point & Vote omitted)
+  const psWrap = $("playStyleGrid");
+  psWrap.innerHTML = "";
+  for (const ps of PLAY_STYLES) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `playstyle-card ${cfg.playStyle === ps.id ? "active" : ""}`;
+    card.innerHTML = `
+      <span class="playstyle-title">${ps.icon} ${state.lang === "ar" ? ps.ar : ps.en}</span>
+      <span class="playstyle-desc">${state.lang === "ar" ? ps.descAr : ps.descEn}</span>
+    `;
+    card.addEventListener("click", () => {
+      cfg.playStyle = ps.id;
+      renderCreateView();
+    });
+    psWrap.appendChild(card);
   }
 
   // Presets
@@ -357,12 +431,11 @@ function renderCreateView() {
     `;
     card.addEventListener("click", () => {
       cfg.presetId = p.id;
-      cfg.maxTier = p.maxTier;
+      cfg.selectedTiers = [...p.selectedTiers];
       cfg.relationship = p.relationship;
       cfg.categories = [...p.categories];
       cfg.sliders = [...p.sliders];
       cfg.sprinkleRatio = p.sprinkleRatio;
-      if (p.maxTier < 5) cfg.tier5Unlocked = false;
       setDocumentLanguageAndTier();
       renderCreateView();
     });
@@ -420,10 +493,26 @@ function renderCreateView() {
   updateCreateMatchCounter();
 }
 
-function openRoom({ code, cfg, myName, isHost }) {
+function launchHostRoom(cfgToUse) {
+  const code = generateRoomCode();
+  const cfg = {
+    ...cfgToUse,
+    hostName: cfgToUse.hostName.trim(),
+    selectedTiers: [...cfgToUse.selectedTiers],
+    sliders: [...cfgToUse.sliders],
+    categories: [...(cfgToUse.categories || [])],
+    themes: [...(cfgToUse.themes || [])],
+    seed: Math.floor(Math.random() * 900000) + 1000,
+  };
+  openRoom({ code, cfg, myName: cfg.hostName, isHost: true });
+}
+
+function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode = "local" }) {
   if (!state.engine) return;
   const normalizedCfg = {
     ...cfg,
+    selectedTiers: [...(cfg.selectedTiers || [1, 2, 3])],
+    playStyle: cfg.playStyle || "everyone_answers",
     sliders: [...cfg.sliders],
     categories: [...(cfg.categories || [])],
     themes: [...(cfg.themes || [])],
@@ -438,17 +527,21 @@ function openRoom({ code, cfg, myName, isHost }) {
     active: true,
     code,
     isHost,
+    localOverride: false,
+    ownerName: normalizedCfg.hostName || "Owner",
     cfg: normalizedCfg,
     deck,
     cardIdx: 0,
-    players: [myName || normalizedCfg.hostName || "Host"],
-    activePlayerIdx: 0,
-    myName: myName || normalizedCfg.hostName || "Host",
-    syncMode: "local",
-    peerCount: 0,
+    players: isHost
+      ? [myName]
+      : (initialPayload?.players || [normalizedCfg.hostName || "Owner", myName].filter((v, i, a) => v && a.indexOf(v) === i)),
+    activePlayerIdx: initialPayload?.activePlayerIdx || 0,
+    myName,
+    syncMode,
+    peerCount: syncMode === "guest_live" ? 1 : 0,
     peekOtherLang: false,
-    showFollowUp: false,
-    showTwist: false,
+    showFollowUp: Boolean(initialPayload?.showFollowUp),
+    showTwist: Boolean(initialPayload?.showTwist),
     showDna: false,
     showDislikeReasons: false,
   };
@@ -456,54 +549,80 @@ function openRoom({ code, cfg, myName, isHost }) {
   if (isHost) {
     window.history.replaceState(null, "", buildInviteURL(code, normalizedCfg));
     roomSync.startHost(code, getRoomSnapshot);
-  } else {
-    if (normalizedCfg.hostName && normalizedCfg.hostName !== state.room.myName) {
-      state.room.players = [normalizedCfg.hostName, state.room.myName];
-    }
-    roomSync.joinGuest(code, state.room.myName);
+  } else if (initialPayload) {
+    applyHostSnapshot(initialPayload);
   }
 
   switchView("room");
 }
 
-function renderSyncBadge() {
+function renderSyncAndPermissions() {
+  const r = state.room;
+  const isAdmin = canControlRoom();
+
+  $("roomOwnerBadge").textContent = `${t("ownerBadge")} ${r.ownerName}`;
+
   const el = $("syncStatusPill");
-  const m = state.room.syncMode;
   el.className = "sync-pill";
-  if (m === "host_live") {
+  if (r.syncMode === "host_live") {
     el.classList.add("live");
-    el.textContent = `${t("syncHostLive")} · ${state.room.peerCount}`;
-  } else if (m === "guest_live") {
+    el.textContent = `${t("syncHostLive")} · ${r.peerCount}`;
+  } else if (r.syncMode === "guest_live" && !r.localOverride) {
     el.classList.add("live");
     el.textContent = t("syncGuestLive");
-  } else if (m === "connecting") {
+  } else if (r.syncMode === "connecting") {
     el.textContent = t("syncConnecting");
   } else {
     el.textContent = t("syncLocal");
+  }
+
+  $("toggleSlidersBtn").classList.toggle("hidden", !isAdmin);
+  if (!isAdmin) $("slidersDrawer").classList.add("hidden");
+  $("addPlayerForm").classList.toggle("hidden", !isAdmin);
+
+  $("ownerNavGroup").classList.toggle("hidden", !isAdmin);
+  const guestBanner = $("guestSyncBanner");
+  if (!isAdmin) {
+    guestBanner.classList.remove("hidden");
+    if (r.syncMode === "guest_live") {
+      $("guestSyncText").textContent = t("guestWaitingHint").replace("{owner}", r.ownerName);
+      $("guestSwitchLocalBtn").classList.add("hidden");
+    } else {
+      $("guestSyncText").textContent = t("guestLocalFallbackHint");
+      $("guestSwitchLocalBtn").classList.remove("hidden");
+    }
+  } else {
+    guestBanner.classList.add("hidden");
   }
 }
 
 function renderRoomPlayers() {
   const r = state.room;
+  const isAdmin = canControlRoom();
   $("playersCountBadge").textContent = String(r.players.length);
   const roster = $("playersRoster");
   roster.innerHTML = "";
   r.players.forEach((name, idx) => {
+    const isOwner = name.trim().toLowerCase() === r.ownerName.trim().toLowerCase();
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `player-chip ${idx === r.activePlayerIdx ? "active" : ""}`;
-    btn.textContent = `${idx === r.activePlayerIdx ? "🎙️ " : ""}${name}`;
-    btn.addEventListener("click", () => {
-      r.activePlayerIdx = idx;
-      renderRoomView();
-      if (r.isHost) roomSync.broadcastState(getRoomSnapshot());
-    });
+    btn.textContent = `${isOwner ? "👑 " : ""}${idx === r.activePlayerIdx ? "🎙️ " : ""}${name}`;
+    if (isAdmin) {
+      btn.addEventListener("click", () => {
+        r.activePlayerIdx = idx;
+        renderRoomView();
+        if (r.isHost) roomSync.broadcastState(getRoomSnapshot());
+      });
+    } else {
+      btn.disabled = true;
+    }
     roster.appendChild(btn);
   });
 }
 
 function recalibrateLiveDeck() {
-  if (!state.engine || !state.room.cfg) return;
+  if (!state.engine || !state.room.cfg || !canControlRoom()) return;
   const r = state.room;
   const currentCard = r.deck[r.cardIdx];
   const playedIds = new Set(r.deck.slice(0, r.cardIdx + 1).map((q) => q.id));
@@ -533,15 +652,35 @@ function renderRoomSliders() {
   const r = state.room;
   if (!r.cfg) return;
 
+  const psRow = $("livePlayStyleRow");
+  psRow.innerHTML = "";
+  for (const ps of PLAY_STYLES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tier-mini-btn ${r.cfg.playStyle === ps.id ? "active" : ""}`;
+    btn.textContent = `${ps.icon} ${state.lang === "ar" ? ps.ar : ps.en}`;
+    btn.addEventListener("click", () => {
+      r.cfg.playStyle = ps.id;
+      renderRoomSliders();
+      renderRoomView();
+      if (r.isHost) {
+        window.history.replaceState(null, "", buildInviteURL(r.code, r.cfg));
+        roomSync.broadcastState(getRoomSnapshot());
+      }
+    });
+    psRow.appendChild(btn);
+  }
+
   const tierMini = $("liveTierMini");
   tierMini.innerHTML = "";
   for (const bm of BOUNDARY_META) {
+    const active = (r.cfg.selectedTiers || []).includes(bm.level);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `tier-mini-btn ${r.cfg.maxTier === bm.level ? "active" : ""}`;
+    btn.className = `tier-mini-btn ${active ? "active" : ""}`;
     btn.textContent = state.lang === "ar" ? `ت${bm.level}` : `T${bm.level}`;
     btn.addEventListener("click", () => {
-      r.cfg.maxTier = bm.level;
+      r.cfg.selectedTiers = toggleTierInArray(r.cfg.selectedTiers || [1, 2, 3], bm.level);
       recalibrateLiveDeck();
       renderRoomSliders();
       setDocumentLanguageAndTier();
@@ -569,12 +708,21 @@ function renderRoomView() {
 
   $("roomCodeDisplay").textContent = r.code;
   $("roomNameDisplay").textContent = r.cfg.roomName ? `· ${r.cfg.roomName}` : "";
-  renderSyncBadge();
+  renderSyncAndPermissions();
   renderRoomPlayers();
-  renderRoomSliders();
+  if (canControlRoom()) renderRoomSliders();
 
   const q = r.deck[r.cardIdx];
-  $("activePlayerName").textContent = r.players[r.activePlayerIdx] || r.myName;
+  const turnPlayer = r.players[r.activePlayerIdx] || r.ownerName;
+  const cardMode = state.engine.resolveCardPlayStyle(q, r.cfg.playStyle);
+
+  if (cardMode === "hot_seat") {
+    $("playStyleText").textContent = `${t("hotSeatBadge")} ${turnPlayer}`;
+  } else {
+    const startNote = r.players.length > 1 ? ` · ${turnPlayer} ${t("startsBadge")}` : "";
+    $("playStyleText").textContent = `${t("everyoneAnswersBadge")}${startNote}`;
+  }
+
   $("cardCounterText").textContent = `${r.cardIdx + 1} ${t("cardOf")} ${r.deck.length}`;
 
   // Badges
@@ -672,7 +820,8 @@ function renderRoomView() {
       b.addEventListener("click", () => {
         recordCardVote("down", dr.id);
         r.showDislikeReasons = false;
-        advanceCard(1);
+        if (canControlRoom()) advanceCard(1);
+        else renderRoomView();
       });
       chips.appendChild(b);
     }
@@ -685,7 +834,7 @@ function renderRoomView() {
 
 function advanceCard(delta = 1) {
   const r = state.room;
-  if (!r.active || !r.deck.length) return;
+  if (!r.active || !r.deck.length || !canControlRoom()) return;
   const next = Math.max(0, Math.min(r.deck.length - 1, r.cardIdx + delta));
   r.cardIdx = next;
   if (delta > 0 && r.players.length > 1) {
@@ -722,7 +871,8 @@ function recordCardVote(vote, reason = "") {
     renderRoomView();
   } else if (vote === "skip") {
     showToast(t("feedbackSavedToast"));
-    advanceCard(1);
+    if (canControlRoom()) advanceCard(1);
+    else renderRoomView();
   } else {
     r.showDislikeReasons = false;
     showToast(t("feedbackSavedToast"));
@@ -785,35 +935,86 @@ function bindEvents() {
 
   $("hostNameInput").addEventListener("input", (e) => {
     state.createCfg.hostName = e.target.value;
+    $("createErrorBox").classList.add("hidden");
   });
   $("roomNameInput").addEventListener("input", (e) => {
     state.createCfg.roomName = e.target.value;
   });
-  $("tier5ConfirmCheck").addEventListener("change", (e) => {
-    state.createCfg.tier5Unlocked = e.target.checked;
-    updateCreateMatchCounter();
-  });
 
   $("startRoomBtn").addEventListener("click", () => {
-    const code = generateRoomCode();
-    const cfg = {
-      ...state.createCfg,
-      hostName: state.createCfg.hostName.trim() || "Ahmed",
-      seed: Math.floor(Math.random() * 900000) + 1000,
-    };
-    openRoom({ code, cfg, myName: cfg.hostName, isHost: true });
+    const hostName = (state.createCfg.hostName || "").trim();
+    if (!hostName) {
+      $("createErrorBox").textContent = t("nameRequiredError");
+      $("createErrorBox").classList.remove("hidden");
+      $("hostNameInput").focus();
+      return;
+    }
+    if (state.createCfg.selectedTiers.includes(5)) {
+      renderStaticI18n();
+      $("tier5ConfirmModal").classList.remove("hidden");
+      return;
+    }
+    launchHostRoom(state.createCfg);
   });
 
-  $("joinForm").addEventListener("submit", (e) => {
+  $("tier5ConfirmGoBtn").addEventListener("click", () => {
+    $("tier5ConfirmModal").classList.add("hidden");
+    launchHostRoom(state.createCfg);
+  });
+
+  $("tier5DropGoBtn").addEventListener("click", () => {
+    $("tier5ConfirmModal").classList.add("hidden");
+    const dropped = state.createCfg.selectedTiers.filter((x) => x !== 5);
+    state.createCfg.selectedTiers = dropped.length ? dropped : [1, 2, 3];
+    if (state.engine.countMatches(state.createCfg) === 0) {
+      renderCreateView();
+      return;
+    }
+    launchHostRoom(state.createCfg);
+  });
+
+  $("tier5ConfirmModal").addEventListener("click", (e) => {
+    if (e.target === $("tier5ConfirmModal")) $("tier5ConfirmModal").classList.add("hidden");
+  });
+
+  $("joinForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const code = ($("joinCodeInput").value || "").trim().toUpperCase();
-    const name = ($("joinNameInput").value || "").trim() || "Guest";
-    if (!code) return;
+    const name = ($("joinNameInput").value || "").trim();
+    const errBox = $("joinErrorBox");
+    errBox.classList.add("hidden");
+
+    if (!code || !name) return;
+
     const parsed = parseInviteFromURL();
     const cfg = (parsed.cfg && parsed.roomCode === code)
       ? parsed.cfg
-      : { ...state.createCfg, roomName: `Room ${code}`, seed: [...code].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) };
-    openRoom({ code, cfg, myName: name, isHost: false });
+      : { ...state.createCfg, hostName: "", roomName: `Room ${code}`, seed: [...code].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) };
+
+    $("joinStatusMsg").classList.remove("hidden");
+    $("joinSubmitBtn").disabled = true;
+
+    const res = await roomSync.joinGuest(code, name, cfg.hostName);
+
+    $("joinStatusMsg").classList.add("hidden");
+    $("joinSubmitBtn").disabled = false;
+
+    if (!res.ok && res.reason === "NAME_TAKEN") {
+      errBox.textContent = t("duplicateNameError");
+      errBox.classList.remove("hidden");
+      $("joinNameInput").focus();
+      $("joinNameInput").select();
+      return;
+    }
+
+    openRoom({
+      code,
+      cfg,
+      myName: name,
+      isHost: false,
+      initialPayload: res.payload || null,
+      syncMode: res.mode || "local",
+    });
   });
 
   $("copyInviteBtn").addEventListener("click", async () => {
@@ -830,6 +1031,7 @@ function bindEvents() {
     $("playersDrawer").classList.toggle("hidden");
   });
   $("toggleSlidersBtn").addEventListener("click", () => {
+    if (!canControlRoom()) return;
     $("slidersDrawer").classList.toggle("hidden");
   });
   $("leaveRoomBtn").addEventListener("click", () => {
@@ -838,11 +1040,22 @@ function bindEvents() {
     switchView("home");
   });
 
+  $("guestSwitchLocalBtn").addEventListener("click", () => {
+    state.room.localOverride = true;
+    renderRoomView();
+  });
+
   $("addPlayerForm").addEventListener("submit", (e) => {
     e.preventDefault();
+    if (!canControlRoom()) return;
     const name = ($("addPlayerInput").value || "").trim();
     if (!name) return;
-    if (!state.room.players.includes(name)) state.room.players.push(name);
+    const dup = state.room.players.some((p) => p.trim().toLowerCase() === name.toLowerCase());
+    if (dup) {
+      showToast(t("duplicateLocalPlayerToast"));
+      return;
+    }
+    state.room.players.push(name);
     $("addPlayerInput").value = "";
     renderRoomPlayers();
     if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
@@ -854,10 +1067,12 @@ function bindEvents() {
   });
   $("toggleFollowUpBtn").addEventListener("click", () => {
     state.room.showFollowUp = !state.room.showFollowUp;
+    if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
     renderRoomView();
   });
   $("toggleTwistBtn").addEventListener("click", () => {
     state.room.showTwist = !state.room.showTwist;
+    if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
     renderRoomView();
   });
   $("toggleDnaBtn").addEventListener("click", () => {
@@ -899,7 +1114,6 @@ function bindEvents() {
     if (state.room.active) renderRoomView();
   });
 
-  // Keyboard shortcuts while playing
   document.addEventListener("keydown", (e) => {
     if (state.view !== "room") return;
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
@@ -939,9 +1153,9 @@ async function init() {
   if (invite.roomCode) {
     $("joinCodeInput").value = invite.roomCode;
     if (invite.cfg) {
-      const bm = BOUNDARY_META[(invite.cfg.maxTier || 3) - 1];
+      const tiersLabel = (invite.cfg.selectedTiers || [1, 2, 3]).map((x) => `T${x}`).join("+");
       const preview = $("joinInvitePreview");
-      preview.textContent = `${invite.cfg.roomName || `Room ${invite.roomCode}`} · Hosted by ${invite.cfg.hostName} · ${bm ? bm.en : ""}`;
+      preview.textContent = `${invite.cfg.roomName || `Room ${invite.roomCode}`} · 👑 ${invite.cfg.hostName} · ${tiersLabel}`;
       preview.classList.remove("hidden");
     }
     switchView("join");

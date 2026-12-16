@@ -48,7 +48,7 @@
       <div class="hero">
         <div id="heroBadge" class="hero-badge">10,600 Curated Bilingual Questions · EN &amp; العربية</div>
         <h1 id="heroTitle" class="hero-title">Conversations worth staying up late for.</h1>
-        <p id="heroDesc" class="hero-desc">Set your group’s comfort level, dial in 9 live mood sliders, share a room code, and pass the turn—or sync live across phones.</p>
+        <p id="heroDesc" class="hero-desc">Mix your group’s comfort tiers, dial in 9 live mood sliders, share a room code, and sync every card instantly across phones.</p>
         <div class="hero-ctas">
           <button id="goCreateBtn" class="btn btn-primary btn-lg" type="button">
             <span>✦</span>
@@ -69,13 +69,13 @@
         </article>
         <article class="glass-panel feature-card">
           <div class="feature-icon">🛡️</div>
-          <h3 id="feature2Title">5 Safety Comfort Tiers</h3>
-          <p id="feature2Desc">Strict boundary isolation keeps coworker mode 100% safe and Tier 5 truly unfiltered.</p>
+          <h3 id="feature2Title">Mix Any Comfort Tiers</h3>
+          <p id="feature2Desc">Pick one tier or mix any combination (e.g. T4 + T5 only) with zero safety leaks.</p>
         </article>
         <article class="glass-panel feature-card">
-          <div class="feature-icon">🌐</div>
-          <h3 id="feature3Title">Instant EN ↔ Arabic</h3>
-          <p id="feature3Desc">Read every question, follow-up, and twist in crisp spoken English or light modern Arabic.</p>
+          <div class="feature-icon">⚡</div>
+          <h3 id="feature3Title">Instant Room Sync</h3>
+          <p id="feature3Desc">One room owner drives the deck—everyone else sees the exact card in real time.</p>
         </article>
       </div>
     </section>
@@ -86,24 +86,25 @@
         <button id="createBackBtn" class="btn btn-ghost btn-sm" type="button">← <span data-i18n="backHome">Back</span></button>
         <div>
           <h2 id="createTitle">Configure Your Room</h2>
-          <p id="createSub" class="muted">Pick a vibe preset in one tap, or tune every slider manually.</p>
+          <p id="createSub" class="muted">You become the room owner—only you control the sliders and advance cards.</p>
         </div>
       </div>
 
       <div class="create-layout">
         <div class="create-col">
-          <!-- Room Identity -->
+          <!-- Room Identity, Multi-Select Tiers & Play Style -->
           <div class="glass-panel panel-pad">
             <div class="form-row-2">
               <label class="field">
-                <span id="hostNameLabel">Your Name</span>
-                <input id="hostNameInput" type="text" maxlength="32" placeholder="Ahmed" />
+                <span id="hostNameLabel">Your Name (Room Owner)</span>
+                <input id="hostNameInput" type="text" maxlength="32" placeholder="Ahmed" required />
               </label>
               <label class="field">
                 <span id="roomNameLabel">Room Name (optional)</span>
                 <input id="roomNameInput" type="text" maxlength="48" placeholder="Friday Rooftop" />
               </label>
             </div>
+            <div id="createErrorBox" class="warn-box hidden"></div>
 
             <div class="field mt-md">
               <span id="groupWhoLabel">Who is playing?</span>
@@ -111,15 +112,14 @@
             </div>
 
             <div class="field mt-md">
-              <span id="comfortLabel">Comfort Ceiling</span>
+              <span id="comfortLabel">Comfort Tiers (mix one or more)</span>
+              <span id="comfortHint" class="muted tiny-text">Tap multiple tiers to mix them (e.g. T4 + T5 only). At least 1 tier stays active.</span>
               <div id="comfortSelector" class="tier-grid"></div>
-              <div id="tier5Guard" class="tier5-guard hidden">
-                <p id="tier5WarningText"></p>
-                <label class="checkbox-row">
-                  <input id="tier5ConfirmCheck" type="checkbox" />
-                  <span id="tier5ConfirmLabel">Yes, unlock Tier 5 No Limits</span>
-                </label>
-              </div>
+            </div>
+
+            <div class="field mt-md">
+              <span id="playStyleLabel">Who Answers?</span>
+              <div id="playStyleGrid" class="playstyle-grid"></div>
             </div>
           </div>
 
@@ -152,6 +152,7 @@
 
             <div id="createSlidersList" class="sliders-stack mt-md"></div>
 
+            <div id="tier5InlineHint" class="tier5-inline-hint hidden"></div>
             <div id="noMatchesWarn" class="warn-box hidden"></div>
 
             <button id="startRoomBtn" class="btn btn-primary btn-lg btn-block mt-lg" type="button">
@@ -169,8 +170,13 @@
         <button id="joinBackBtn" class="btn btn-ghost btn-sm mb-md" type="button">← <span data-i18n="backHome">Back</span></button>
         <div class="glass-panel panel-pad-lg">
           <h2 id="joinTitle">Join a Hangout Room</h2>
-          <p id="joinSub" class="muted">Enter the 6-character code or open a friend’s invite link.</p>
+          <p id="joinSub" class="muted">Enter the 6-character code or open a friend’s invite link with a unique name.</p>
           <div id="joinInvitePreview" class="invite-preview hidden"></div>
+          <div id="joinErrorBox" class="warn-box hidden"></div>
+          <div id="joinStatusMsg" class="loading-banner hidden mt-sm">
+            <span class="spinner"></span>
+            <span id="joinStatusText">Checking name &amp; syncing with room owner…</span>
+          </div>
 
           <form id="joinForm" class="mt-md">
             <label class="field">
@@ -178,7 +184,7 @@
               <input id="joinCodeInput" type="text" maxlength="8" autocomplete="off" placeholder="X7K9M2" class="code-input" required />
             </label>
             <label class="field mt-md">
-              <span id="playerNameLabel">Your Name</span>
+              <span id="playerNameLabel">Your Name (must be unique)</span>
               <input id="joinNameInput" type="text" maxlength="32" placeholder="Sara" required />
             </label>
             <button id="joinSubmitBtn" class="btn btn-primary btn-lg btn-block mt-lg" type="submit">
@@ -198,6 +204,7 @@
             <span class="room-code-text" id="roomCodeDisplay">XXXXXX</span>
             <span id="roomNameDisplay" class="room-name-sub"></span>
           </div>
+          <span id="roomOwnerBadge" class="owner-pill">👑 Owner: Ahmed</span>
           <span id="syncStatusPill" class="sync-pill">Pass-and-Play</span>
         </div>
         <div class="room-bar-right">
@@ -223,8 +230,8 @@
       <!-- Expandable Players Drawer -->
       <div id="playersDrawer" class="glass-panel drawer hidden">
         <div class="drawer-head">
-          <h3 id="playersTitle">Players at the Table</h3>
-          <span id="hotSeatHint" class="muted tiny-text">Tap a player to put them in the spotlight turn.</span>
+          <h3 id="playersTitle">Players in the Room</h3>
+          <span id="hotSeatHint" class="muted tiny-text">Owner can tap any player to put them in the spotlight turn.</span>
         </div>
         <div id="playersRoster" class="roster-chips mt-sm"></div>
         <form id="addPlayerForm" class="inline-form mt-sm">
@@ -233,11 +240,14 @@
         </form>
       </div>
 
-      <!-- Expandable Live Sliders Drawer -->
+      <!-- Expandable Live Sliders Drawer (Owner Only) -->
       <div id="slidersDrawer" class="glass-panel drawer hidden">
         <div class="drawer-head">
           <h3 id="liveSlidersHeading">Live Room Mood Tuning</h3>
-          <div id="liveTierMini" class="tier-mini-row"></div>
+          <div class="drawer-controls-right">
+            <div id="livePlayStyleRow" class="tier-mini-row"></div>
+            <div id="liveTierMini" class="tier-mini-row"></div>
+          </div>
         </div>
         <div id="roomSlidersList" class="sliders-grid-compact mt-sm"></div>
       </div>
@@ -246,13 +256,12 @@
       <div class="stage-wrap">
         <article id="questionCard" class="question-card glass-panel">
           <div class="card-top-meta">
-            <div class="turn-pill">
+            <div id="playStylePill" class="turn-pill">
               <span class="turn-dot"></span>
-              <span id="turnPrefix">Turn:</span>
-              <strong id="activePlayerName">Ahmed</strong>
+              <strong id="playStyleText">🗣️ Everyone Answers</strong>
             </div>
             <div class="card-progress">
-              <span id="cardCounterText">1 / 60</span>
+              <span id="cardCounterText">1 of 60</span>
             </div>
           </div>
 
@@ -292,9 +301,14 @@
             </button>
           </div>
 
-          <div class="nav-group">
+          <div id="ownerNavGroup" class="nav-group">
             <button id="prevCardBtn" class="btn btn-ghost" type="button">← Prev</button>
             <button id="nextCardBtn" class="btn btn-primary" type="button">Next Card →</button>
+          </div>
+
+          <div id="guestSyncBanner" class="guest-sync-banner hidden">
+            <span id="guestSyncText" class="muted tiny-text">Live synced · Owner controls advancing cards</span>
+            <button id="guestSwitchLocalBtn" class="btn btn-ghost btn-sm hidden" type="button">Take Local Control</button>
           </div>
         </div>
 
@@ -306,6 +320,18 @@
       </div>
     </section>
   </main>
+
+  <!-- TIER 5 CONFIRMATION MODAL -->
+  <div id="tier5ConfirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-compact glass-panel">
+      <h2 id="tier5ModalTitle">Unlock Tier 5 · No Limits (18+)?</h2>
+      <p id="tier5ModalBody" class="muted mt-sm"></p>
+      <div class="modal-actions mt-lg">
+        <button id="tier5ConfirmGoBtn" class="btn btn-primary" type="button">🌶️ <span id="tier5ConfirmGoLabel">Yes, Start with Tier 5</span></button>
+        <button id="tier5DropGoBtn" class="btn btn-secondary" type="button"><span id="tier5DropGoLabel">Remove Tier 5 &amp; Start</span></button>
+      </div>
+    </div>
+  </div>
 
   <!-- FEEDBACK INSIGHTS MODAL -->
   <div id="feedbackModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">

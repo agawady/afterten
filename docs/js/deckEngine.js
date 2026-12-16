@@ -1,4 +1,4 @@
-// Seeded weighted-distance soft ranking + boundary safety + cluster spacing over 10,600 compact questions.
+// Seeded weighted-distance soft ranking + multi-tier filtering + cluster spacing + play style resolution.
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -11,45 +11,86 @@ function mulberry32(seed) {
   };
 }
 
+export function normalizeSelectedTiers(cfg) {
+  if (Array.isArray(cfg?.selectedTiers) && cfg.selectedTiers.length > 0) {
+    return new Set(cfg.selectedTiers.map((n) => Number(n)).filter((n) => n >= 1 && n <= 5));
+  }
+  const maxT = Number(cfg?.maxTier || 3);
+  const set = new Set();
+  for (let i = 1; i <= maxT; i++) set.add(i);
+  return set;
+}
+
 export class DeckEngine {
   constructor(payload, taxonomy) {
     this.enums = payload.enums;
     this.taxonomy = taxonomy || {};
-    this.questions = payload.q.map((row) => ({
-      id: row[0],
-      text_en: row[1],
-      text_ar: row[2],
-      follow_up_en: row[3],
-      follow_up_ar: row[4],
-      twist_variant_en: row[5],
-      twist_variant_ar: row[6],
-      catIdx: row[7],
-      primary_category: this.enums.c[row[7]],
-      boundIdx: row[8],
-      boundary_tier: this.enums.b[row[8]],
-      tierLevel: row[8] + 1,
-      scores: row[9], // [9 ints 0..100]
-      vibe_tags: row[10].map((i) => this.enums.v[i]),
-      relationship_tiers: row[11].map((i) => this.enums.r[i]),
-      group_formats: row[12].map((i) => this.enums.g[i]),
-      theme_flavors: row[13].map((i) => this.enums.t[i]),
-      answer_mechanic: this.enums.m[row[14]],
-      is_theme_sprinkle: row[15] === 1,
-      est_discussion_mins: row[16],
-      quality_score: row[17],
-      concept_cluster_id: row[18],
-    }));
+    this.byId = new Map();
+    this.questions = payload.q.map((row) => {
+      const q = {
+        id: row[0],
+        text_en: row[1],
+        text_ar: row[2],
+        follow_up_en: row[3],
+        follow_up_ar: row[4],
+        twist_variant_en: row[5],
+        twist_variant_ar: row[6],
+        catIdx: row[7],
+        primary_category: this.enums.c[row[7]],
+        boundIdx: row[8],
+        boundary_tier: this.enums.b[row[8]],
+        tierLevel: row[8] + 1,
+        scores: row[9], // [9 ints 0..100]
+        vibe_tags: row[10].map((i) => this.enums.v[i]),
+        relationship_tiers: row[11].map((i) => this.enums.r[i]),
+        group_formats: row[12].map((i) => this.enums.g[i]),
+        theme_flavors: row[13].map((i) => this.enums.t[i]),
+        answer_mechanic: this.enums.m[row[14]],
+        is_theme_sprinkle: row[15] === 1,
+        est_discussion_mins: row[16],
+        quality_score: row[17],
+        concept_cluster_id: row[18],
+      };
+      this.byId.set(q.id, q);
+      return q;
+    });
+  }
+
+  _isPointingOnly(q, cats) {
+    // User omitted "pointing finger" style for smaller groups unless group_dynamic is explicitly chosen
+    if (cats.has("group_dynamic")) return false;
+    return (
+      q.group_formats.includes("point_at_someone") &&
+      !q.group_formats.includes("everyone_answers") &&
+      !q.group_formats.includes("1_on_1")
+    );
+  }
+
+  resolveCardPlayStyle(q, roomPlayStyle = "everyone_answers") {
+    if (roomPlayStyle === "hot_seat") return "hot_seat";
+    if (roomPlayStyle === "smart_mix") {
+      if (
+        q.group_formats.includes("hot_seat") ||
+        q.answer_mechanic === "confession" ||
+        q.primary_category === "deep_bond"
+      ) {
+        return "hot_seat";
+      }
+      return "everyone";
+    }
+    return "everyone";
   }
 
   countMatches(cfg) {
-    const maxTier = Number(cfg.maxTier || 3);
+    const allowedTiers = normalizeSelectedTiers(cfg);
     const cats = new Set(cfg.categories || []);
     const themes = new Set(cfg.themes || []);
     let count = 0;
 
     for (const q of this.questions) {
-      if (q.tierLevel > maxTier) continue;
+      if (!allowedTiers.has(q.tierLevel)) continue;
       if (cats.size > 0 && !cats.has(q.primary_category)) continue;
+      if (this._isPointingOnly(q, cats)) continue;
       if (themes.size > 0) {
         const hasTheme = q.theme_flavors.some((t) => themes.has(t));
         if (!hasTheme && q.is_theme_sprinkle) continue;
@@ -59,20 +100,13 @@ export class DeckEngine {
     return count;
   }
 
-  /**
-   * Build a curated 60-card (or custom size) seeded deck with:
-   * - Hard ceiling on boundary_tier (0% leakage guarantee)
-   * - 9-axis weighted L1 slider distance + quality + relationship bonus
-   * - ~25% Theme Sprinkle interleaving (or focused themes when selected)
-   * - Strict concept_cluster_id deduplication within the deck
-   * - Soft down-ranking of previously disliked/skipped questions
-   */
   buildDeck(cfg, { deckSize = 60, deprioritizedIds = new Set() } = {}) {
-    const maxTier = Number(cfg.maxTier || 3);
+    const allowedTiers = normalizeSelectedTiers(cfg);
+    const highestTier = Math.max(...allowedTiers, 1);
     const rel = cfg.relationship || "casual_friends";
     const cats = new Set(cfg.categories || []);
     const themes = new Set(cfg.themes || []);
-    const targetSliders = cfg.sliders || [50, 40, 40, 30, 30, 40, 70, 50, 65];
+    const targetSliders = cfg.sliders || [45, 45, 35, 30, 30, 42, 74, 48, 70];
     const sprinkleRatio = Math.max(0, Math.min(0.6, cfg.sprinkleRatio ?? 0.25));
     const rng = mulberry32(Number(cfg.seed || 42));
 
@@ -80,8 +114,9 @@ export class DeckEngine {
     const scoredThemed = [];
 
     for (const q of this.questions) {
-      if (q.tierLevel > maxTier) continue;
+      if (!allowedTiers.has(q.tierLevel)) continue;
       if (cats.size > 0 && !cats.has(q.primary_category)) continue;
+      if (this._isPointingOnly(q, cats)) continue;
 
       if (themes.size > 0 && q.is_theme_sprinkle) {
         if (!q.theme_flavors.some((t) => themes.has(t))) continue;
@@ -94,7 +129,7 @@ export class DeckEngine {
       dist /= 9.0;
 
       const relBonus = q.relationship_tiers.includes(rel) ? 7.5 : 0;
-      const tierAffinity = q.tierLevel === maxTier ? 2.5 : 0;
+      const tierAffinity = q.tierLevel === highestTier ? 2.5 : 0;
       const feedbackPenalty = deprioritizedIds.has(q.id) ? 45.0 : 0;
       const jitter = (rng() - 0.5) * 8.0;
 
@@ -111,7 +146,6 @@ export class DeckEngine {
     scoredUniversal.sort((a, b) => a.rankScore - b.rankScore);
     scoredThemed.sort((a, b) => a.rankScore - b.rankScore);
 
-    // If user explicitly picked specific themes, lean higher into themed cards (45%)
     const effectiveRatio = themes.size > 0 ? Math.max(sprinkleRatio, 0.45) : sprinkleRatio;
     const targetThemed = Math.round(deckSize * effectiveRatio);
     const targetUni = deckSize - targetThemed;
@@ -135,11 +169,9 @@ export class DeckEngine {
 
     tryTake(scoredUniversal, targetUni);
     tryTake(scoredThemed, targetThemed);
-    // Backfill if one bucket was smaller than target
     if (picked.length < deckSize) tryTake(scoredUniversal, deckSize);
     if (picked.length < deckSize) tryTake(scoredThemed, deckSize);
 
-    // Deterministic gentle shuffle across bands (keeping top picks near the front)
     for (let i = picked.length - 1; i > 0; i--) {
       const windowMin = Math.max(0, i - 6);
       const j = windowMin + Math.floor(rng() * (i - windowMin + 1));
