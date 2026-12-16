@@ -108,7 +108,7 @@ export class PeerRoomSync {
       return;
     }
     try {
-      const peer = new window.Peer(`majlis-v1-${roomCode}`, { debug: 0 });
+      const peer = new window.Peer(`afterten-v1-${roomCode}`, { debug: 0 });
       this.peer = peer;
       this.onStatusChange("connecting", 0);
 
@@ -159,7 +159,7 @@ export class PeerRoomSync {
       this.onStatusChange("connecting", 0);
 
       peer.on("open", () => {
-        const conn = peer.connect(`majlis-v1-${roomCode}`, { reliable: true });
+        const conn = peer.connect(`afterten-v1-${roomCode}`, { reliable: true });
         this.hostConn = conn;
         conn.on("open", () => {
           this.onStatusChange("guest_live", 1);

@@ -1,9 +1,9 @@
-# Majlis · مجلس — Bilingual Hangout Question Database & Web App
+# AfterTen · بعد العاشرة — Bilingual Hangout Question Database & Web App
 
 A **$0-cost, GitHub Pages-ready bilingual (English + Light Modern Arabic) social hangout game** backed by **10,600 curated questions**, **9 continuous mood sliders**, **5 strict comfort/boundary tiers**, **12 interest theme sprinkles**, and **built-in player feedback recording** (`👍` / `👎` / `Skip`).
 
 Live Web App URL (once GitHub Pages is enabled):
-**`https://agawady.github.io/majlis-hangout-questions/`**
+**`https://agawady.github.io/afterten/`**
 
 ---
 
@@ -18,7 +18,7 @@ Live Web App URL (once GitHub Pages is enabled):
 - **Zero-Cost Feedback Recording (`👍 Love It` / `👎 Dislike` + reason / `⏭️ Skip`):**
   - Stored instantly in browser `localStorage` (and automatically de-prioritizes skipped/disliked cards in future decks).
   - Open **📊 Feedback** anytime to:
-    - **Submit to GitHub Issues** in 1 click (`agawady/majlis-hangout-questions/issues/new`) with structured JSON.
+    - **Submit to GitHub Issues** in 1 click (`agawady/afterten/issues/new`) with structured JSON.
     - **Download JSON / CSV** and import straight into local SQLite via `scripts/import_feedback.py`.
     - *(Optional)* Point `FEEDBACK_WEBHOOK_URL` in `docs/js/config.js` to a free Google Apps Script Web App for automatic cloud logging to Google Sheets.
 
@@ -30,17 +30,17 @@ Live Web App URL (once GitHub Pages is enabled):
 2. In your GitHub repo, open **Settings → Pages**:
    - **Source:** `Deploy from a branch`
    - **Branch:** `main` · **Folder:** `/docs`
-   - Click **Save** — your site goes live at `https://agawady.github.io/majlis-hangout-questions/` within ~1 minute.
+   - Click **Save** — your site goes live at `https://agawady.github.io/afterten/` within ~1 minute.
 
 ---
 
 ## Importing Feedback Back Into Local SQLite
 
-Whenever you download a `majlis-feedback-*.json` file (or copy the JSON block from a GitHub Issue):
+Whenever you download an `afterten-feedback-*.json` file (or copy the JSON block from a GitHub Issue):
 
 ```powershell
 # Import feedback JSON into data/engine.sqlite (creates question_feedback table)
-.\.venv\Scripts\python.exe scripts\import_feedback.py path\to\majlis-feedback.json
+.\.venv\Scripts\python.exe scripts\import_feedback.py path\to\afterten-feedback.json
 
 # Rebuild compact web JSON after running new question engine waves
 .\.venv\Scripts\python.exe scripts\build_web_data.py

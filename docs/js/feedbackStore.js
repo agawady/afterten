@@ -2,7 +2,7 @@
 
 import { FEEDBACK_WEBHOOK_URL, GITHUB_REPO } from "./config.js";
 
-const STORAGE_KEY = "majlis_question_feedback_v1";
+const STORAGE_KEY = "afterten_question_feedback_v1";
 
 export class FeedbackStore {
   constructor() {
@@ -99,7 +99,7 @@ export class FeedbackStore {
 
   toExportPayload() {
     return {
-      schema: "majlis_feedback_v1",
+      schema: "afterten_feedback_v1",
       exported_at: new Date().toISOString(),
       stats: this.getStats(),
       events: this.events.map(({ question_id, vote, reason, language, room_code, preset, boundary_tier, player_name, voted_at }) => ({
@@ -118,7 +118,7 @@ export class FeedbackStore {
 
   downloadJSON() {
     const blob = new Blob([JSON.stringify(this.toExportPayload(), null, 2)], { type: "application/json" });
-    this._triggerDownload(blob, `majlis-feedback-${new Date().toISOString().slice(0, 10)}.json`);
+    this._triggerDownload(blob, `afterten-feedback-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   downloadCSV() {
@@ -129,7 +129,7 @@ export class FeedbackStore {
       lines.push(header.map((k) => esc(ev[k])).join(","));
     }
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
-    this._triggerDownload(blob, `majlis-feedback-${new Date().toISOString().slice(0, 10)}.csv`);
+    this._triggerDownload(blob, `afterten-feedback-${new Date().toISOString().slice(0, 10)}.csv`);
   }
 
   openGithubIssue() {
@@ -146,7 +146,7 @@ export class FeedbackStore {
       ts: e.voted_at,
     }));
     const body = [
-      `### Majlis Question Feedback Batch (${stats.up} up / ${stats.down} down / ${stats.skip} skip)`,
+      `### AfterTen Question Feedback Batch (${stats.up} up / ${stats.down} down / ${stats.skip} skip)`,
       "",
       "Import directly into SQLite via:",
       "```bash",

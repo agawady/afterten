@@ -1,6 +1,6 @@
-// Global configuration, bilingual I18N, presets, and slider/tier metadata for Majlis.
+// Global configuration, bilingual I18N, presets, and slider/tier metadata for AfterTen.
 
-export const GITHUB_REPO = "agawady/majlis-hangout-questions";
+export const GITHUB_REPO = "agawady/afterten";
 export const FEEDBACK_WEBHOOK_URL = ""; // Optional: paste free Google Apps Script Web App URL for zero-click cloud logging.
 
 export const BOUNDARY_META = [
@@ -186,7 +186,7 @@ export const DISLIKE_REASONS = [
 
 export const I18N = {
   en: {
-    brandName: "Majlis",
+    brandName: "AfterTen",
     brandSub: "Bilingual Hangout Deck",
     navFeedback: "Feedback",
     navCreate: "Create Room",
@@ -269,7 +269,7 @@ export const I18N = {
     loadingData: "Loading 10,600 bilingual questions…",
   },
   ar: {
-    brandName: "مجلس",
+    brandName: "AfterTen · بعد العاشرة",
     brandSub: "بطاقات جلسة ثنائية اللغة",
     navFeedback: "التقييمات",
     navCreate: "أنشئ غرفة",
