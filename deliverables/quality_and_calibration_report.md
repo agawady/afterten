@@ -48,12 +48,12 @@
 | Primary Category | Count |
 | :--- | ---: |
 | `icebreaker` | 653 |
-| `familiarity` | 2,820 |
+| `familiarity` | 2,821 |
 | `playful_debate` | 2,329 |
 | `intellectual` | 939 |
 | `deep_bond` | 1,681 |
-| `spicy_unfiltered` | 1,392 |
-| `group_dynamic` | 781 |
+| `spicy_unfiltered` | 1,393 |
+| `group_dynamic` | 779 |
 
 ### Boundary Tiers (Min 1,200 in `tier_5_no_limits`)
 
