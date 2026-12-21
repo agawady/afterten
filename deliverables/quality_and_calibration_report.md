@@ -37,7 +37,7 @@
 - Mean `originality_score`: **81.73** (min 75)
 - Mean `translation_quality_score`: **91.93** (min 85)
 - Mean `arabic_naturalness_score`: **91.25** (min 85)
-- Promoted after `agent_playtester` ↔ `agent_refiner` rewrite cycle: **4,157** (39.67%)
+- Promoted after `agent_playtester` ↔ `agent_refiner` rewrite cycle: **4,198** (40.06%)
 - Promoted after `agent_arabic_critic` ↔ `agent_localizer` retranslation cycle: **2,845** (27.15%)
 - Boundary-tag leaks: **24** | Cliché leaks: **0** | Arabic anti-pattern leaks: **0**
 
@@ -209,10 +209,10 @@
 | `tier_2_casual_candid` | Do you script your sentences in advance or improvise every word? | هل ترتب جملك في رأسك مسبقاً أم ترتجل كل كلمة في لحظتها؟ | 96 / 97 |
 | `tier_3_bold_personal` | Who in this room would turn a casual board game night into an absolute bloodbath? | من في هذه الجلسة سيحوّل سهرة ألعاب عادية إلى حمام دم؟ | 96 / 96 |
 | `tier_3_bold_personal` | When did one tiny, insignificant detail completely blow up an elaborate lie you told? | متى فضح تفصيل تافه وصغير كذبةً محبوكة تعبت في نسجها؟ | 96 / 96 |
-| `tier_4_spicy_deep` | Whose love did you grow up calling unconditional until life quietly handed you the fine print? | حب من نشأت وأنت تظنه بلا شروط حتى كشفت لك الحياة البنود الصغيرة المكتوبة في الهامش؟ | 97 / 96 |
+| `tier_4_spicy_deep` | Whose love did you grow up calling unconditional until life quietly handed you the fine print? | من الشخص الذي كنت تظن أن حبه لك بلا شروط، ثم اكتشفت مع الوقت أن له شروطاً خفية؟ | 97 / 96 |
 | `tier_4_spicy_deep` | Looking back, what tiny unglamorous moment proved you quietly survived a season you truly believed would break you? | اليوم بعد كل ما مضى، أي لحظة بسيطة وعادية جداً أثبتت لك أنك نجوت بصمت من فترة ظننت أنها ستكسرك تماماً؟ | 97 / 96 |
-| `tier_5_no_limits` | Which awful family story do you always tell for cheap laughs, knowing the room would freeze if you skipped the joke? | ما القصة العائلية القاسية التي ترويها دائماً لإضحاك الناس، بينما تعلم أن الجلسة ستتجمّد لو حكيتها دون مزاح؟ | 98 / 97 |
-| `tier_5_no_limits` | What single sentence did someone you once loved say—calmly, not even yelling—that instantly switched off your urge to root for them? | ما الجملة الواحدة التي قالها شخص كنت تحبه، بهدوء ودون صراخ، فأطفأت فوراً رغبتك في تمنّي الخير له والوقوف في صفه؟ | 98 / 97 |
+| `tier_5_no_limits` | Which awful family story do you always tell for cheap laughs, knowing the room would freeze if you skipped the joke? | ما القصة العائلية الصعبة التي ترويها دائماً بأسلوب ساخر لإضحاك الناس، وأنت تعلم أن الجو سيتغيّر تماماً لو حكيتها بجدية؟ | 98 / 97 |
+| `tier_5_no_limits` | What single sentence did someone you once loved say—calmly, not even yelling—that instantly switched off your urge to root for them? | ما الجملة التي قالها شخص كنت تحبه، بهدوء ودون صراخ، وجعلتك تتوقف فجأة عن تمنّي الخير له؟ | 98 / 97 |
 
 ### Slider Calibration Ladders (~10, ~30, ~50, ~70, ~90)
 
@@ -232,7 +232,7 @@
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | Would you rather have to read aloud every word you see or sing everything you say out loud? | أيهما أهون عليك: أن تقرأ بصوت عالٍ كل كلمة تقع عليها عينك، أم أن تغنّي كل كلمة تقولها؟ |
 | ~30 | 30 | When did you enthusiastically recommend a movie, only to sit in agonizing silence as your friend hated every minute? | متى رشّحت فيلماً بحماس شديد، ثم جلست في صمت مؤلم وصديقك يكره كل دقيقة فيه؟ |
-| ~50 | 50 | Which awful family story do you always tell for cheap laughs, knowing the room would freeze if you skipped the joke? | ما القصة العائلية القاسية التي ترويها دائماً لإضحاك الناس، بينما تعلم أن الجلسة ستتجمّد لو حكيتها دون مزاح؟ |
+| ~50 | 50 | Which awful family story do you always tell for cheap laughs, knowing the room would freeze if you skipped the joke? | ما القصة العائلية الصعبة التي ترويها دائماً بأسلوب ساخر لإضحاك الناس، وأنت تعلم أن الجو سيتغيّر تماماً لو حكيتها بجدية؟ |
 | ~70 | 70 | What is the most humiliating or ridiculous thing you have ever done for free food? | ما أكثر شيء مهين أو سخيف فعلته في حياتك من أجل وجبة مجانية؟ |
 | ~90 | 90 | Would you rather accidentally text a spicy photo to your parents or butt-dial your boss during sex? | أيهما أهون عليك: أن ترسل صورة جريئة بالخطأ إلى والديك، أم تتصل بمديرك دون قصد وأنت تمارس الجنس؟ |
 
@@ -242,9 +242,9 @@
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | Which ridiculous free favor do people shamelessly expect just because of your job? | ما الخدمة المجانية السخيفة التي يتوقعها الناس منك بلا خجل لمجرد وظيفتك؟ |
 | ~30 | 30 | How did you over-optimize a fun hobby with strict quotas until it felt like a second job? | كيف حوّلت هواية ممتعة إلى وظيفة ثانية من كثرة القوانين والأهداف الصارمة؟ |
-| ~50 | 50 | When did a tiny crumb of authority make you secretly enjoy watching someone wait, ask politely, or sweat for your approval? | متى جعلك فتات صغير من السلطة تستمتع في سرك برؤية شخص ينتظر أو يترجى أو يتصبب عرقاً لينال موافقتك؟ |
+| ~50 | 50 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل شعرت يوماً بنشوة خفية عندما امتلكت أفضلية أو سلطة صغيرة على شخص يتعالى عليك عادةً، ولو لدقيقة؟ |
 | ~70 | 70 | Be honest: do you actually enjoy spending time with your parents? | بصراحة: هل تستمتع فعلاً بقضاء الوقت مع والديك؟ |
-| ~90 | 90 | Looking squarely at your own history, in whose memory are you probably the unfair villain—and do they have a solid case? | حين تراجع تاريخك بصراحة تامة، في ذاكرة مَن تكون أنت الطرف الظالم، وهل يملك حقًّا حجة قوية ضدك؟ |
+| ~90 | 90 | Looking squarely at your own history, in whose memory are you probably the unfair villain—and do they have a solid case? | حين تراجع مواقفك السابقة بصراحة، في ذاكرة مَن قد تكون أنت الطرف الظالم، وهل معه حق فعلاً؟ |
 
 #### `score_sensitivity`
 
@@ -253,8 +253,8 @@
 | ~10 | 10 | Which ridiculous free favor do people shamelessly expect just because of your job? | ما الخدمة المجانية السخيفة التي يتوقعها الناس منك بلا خجل لمجرد وظيفتك؟ |
 | ~30 | 30 | Would you rather die having sampled every experience on earth or having achieved absolute mastery in just one craft? | هل تفضل أن تموت وقد جربت كل شيء في هذه الدنيا، أم وقد أتقنت حرفة واحدة فقط حدّ الكمال؟ |
 | ~50 | 50 | When a well-meaning guest starts cleaning your messy house unasked, do you feel grateful or violated? | عندما يبدأ ضيف حسن النية بتنظيف بيتك الفوضوي دون أن تطلب منه، هل تشعر بالامتنان أم بانتهاك الخصوصية؟ |
-| ~70 | 70 | When did a tiny crumb of authority make you secretly enjoy watching someone wait, ask politely, or sweat for your approval? | متى جعلك فتات صغير من السلطة تستمتع في سرك برؤية شخص ينتظر أو يترجى أو يتصبب عرقاً لينال موافقتك؟ |
-| ~90 | 90 | Which awful family story do you always tell for cheap laughs, knowing the room would freeze if you skipped the joke? | ما القصة العائلية القاسية التي ترويها دائماً لإضحاك الناس، بينما تعلم أن الجلسة ستتجمّد لو حكيتها دون مزاح؟ |
+| ~70 | 70 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل شعرت يوماً بنشوة خفية عندما امتلكت أفضلية أو سلطة صغيرة على شخص يتعالى عليك عادةً، ولو لدقيقة؟ |
+| ~90 | 90 | Which awful family story do you always tell for cheap laughs, knowing the room would freeze if you skipped the joke? | ما القصة العائلية الصعبة التي ترويها دائماً بأسلوب ساخر لإضحاك الناس، وأنت تعلم أن الجو سيتغيّر تماماً لو حكيتها بجدية؟ |
 
 #### `score_spice_unfiltered`
 
@@ -264,7 +264,7 @@
 | ~30 | 30 | Which family member would leak your biggest secret before you even pulled out of the driveway? | من في عائلتك سيفشي أكبر أسرارك قبل أن تغادر سيارتك باب البيت حتى؟ |
 | ~50 | 50 | When did you last completely ghost your best friends because a new relationship took over your life? | متى كانت آخر مرة اختفيت فيها تماماً عن أعز أصدقائك لأن علاقة جديدة سيطرت على حياتك؟ |
 | ~70 | 70 | How would you go about seducing an exact clone of yourself? | كيف ستغوي نسخة مطابقة تماماً من نفسك؟ |
-| ~90 | 90 | What essential truth about who you really are will you let your parents die never knowing, because explaining costs too much? | ما الحقيقة الجوهرية عن شخصيتك الحقيقية التي ستترك والديك يرحلان دون معرفتها، لأن ثمن شرحها باهظ جداً؟ |
+| ~90 | 90 | What essential truth about who you really are will you let your parents die never knowing, because explaining costs too much? | ما الحقيقة الجوهرية عن شخصيتك الحقيقية التي ستترك والديك يرحلان دون معرفتها، لأن شرحها سيكلفك الكثير؟ |
 
 #### `score_familiarity_req`
 
@@ -273,7 +273,7 @@
 | ~10 | 10 | What is the pettiest or most ruthless betrayal you have ever pulled off in a game with friends? | ما أتفه أو أقسى خيانة نفّذتها يوماً في لعبة مع أصدقائك؟ |
 | ~30 | 30 | How do you actually future-proof a close friendship as life gets busier? | كيف تحمي صداقة قريبة من الفتور مع زيادة مشاغل الحياة؟ |
 | ~50 | 50 | Would you sacrifice your house deposit to bail out a family member's debts? | هل تضحي بمقدم بيتك لتنقذ فرداً من عائلتك من ديونه؟ |
-| ~70 | 70 | If you uncovered ten years of your parents' private messages mentioning you, would you read every word or delete it unread? | لو عثرت على عشر سنوات من رسائل والديك الخاصة التي يذكرانك فيها، هل تقرأ كل حرف أم تحذفها دون أن تفتحها؟ |
+| ~70 | 70 | If you uncovered ten years of your parents' private messages mentioning you, would you read every word or delete it unread? | لو وجدت عشر سنوات من رسائل والديك الخاصة التي يتحدثان فيها عنك، هل تقرأ كل كلمة أم تحذفها دون أن تفتحها؟ |
 | ~90 | 90 | Be honest: do your parents actually respect the life you have built? | بصراحة: هل يحترم والداك فعلاً الحياة التي بنيتها لنفسك؟ |
 
 #### `score_humor_playful`
@@ -281,7 +281,7 @@
 | Target | Actual | English (`text_en`) | Light Modern Arabic (`text_ar`) |
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | When things get ugly, who do you trust more—someone driven by personal empathy, or someone driven by strict rules and accountability? | حين تسوء الأمور جداً، بمن تثق أكثر: بشخص يحكمه التعاطف، أم بشخص تحكمه القوانين الصارمة والمحاسبة؟ |
-| ~30 | 30 | Whose version of a past fallout paints you as the undisputed villain, and where are they uncomfortably right? | في رواية من عن خلاف قديم تظهر أنت كالشرير المطلق، وفي أي نقطة تحديداً يملك حقاً يزعجك الاعتراف به؟ |
+| ~30 | 30 | Whose version of a past fallout paints you as the undisputed villain, and where are they uncomfortably right? | في حكاية خلاف قديم، من الشخص الذي يراك الشرير فيها، وفي أي نقطة تحديداً معه حق يزعجك الاعتراف به؟ |
 | ~50 | 50 | How much money have you blown on luxury perfumes just to smell memorable? | كم أهدرت من المال على العطور الفاخرة فقط لتكون رائحتك لا تُنسى؟ |
 | ~70 | 70 | When did you enthusiastically recommend a movie, only to sit in agonizing silence as your friend hated every minute? | متى رشّحت فيلماً بحماس شديد، ثم جلست في صمت مؤلم وصديقك يكره كل دقيقة فيه؟ |
 | ~90 | 90 | What completely ridiculous conspiracy theory could you start tomorrow and actually get people to believe? | ما نظرية المؤامرة السخيفة التي يمكنك إطلاقها غداً وتقنع الناس بتصديقها فعلاً؟ |
@@ -293,7 +293,7 @@
 | ~10 | 10 | Have you ever sworn a childhood memory was 100% real until someone proved it never happened? | هل أقسمت يوماً أن ذكرى من طفولتك حقيقية مئة بالمئة، ثم أثبت لك أحدهم أنها لم تحدث أصلاً؟ |
 | ~30 | 30 | Would you rather have to read aloud every word you see or sing everything you say out loud? | أيهما أهون عليك: أن تقرأ بصوت عالٍ كل كلمة تقع عليها عينك، أم أن تغنّي كل كلمة تقولها؟ |
 | ~50 | 50 | Which daily habit do you swear actually keeps you young, and which wellness trend is total snake oil? | ما العادة اليومية التي تحلف أنها تحافظ على شبابك فعلاً، وما موضة الصحة التي تراها مجرد وهم واحتيال؟ |
-| ~70 | 70 | Whose version of a past fallout paints you as the undisputed villain, and where are they uncomfortably right? | في رواية من عن خلاف قديم تظهر أنت كالشرير المطلق، وفي أي نقطة تحديداً يملك حقاً يزعجك الاعتراف به؟ |
+| ~70 | 70 | Whose version of a past fallout paints you as the undisputed villain, and where are they uncomfortably right? | في حكاية خلاف قديم، من الشخص الذي يراك الشرير فيها، وفي أي نقطة تحديداً معه حق يزعجك الاعتراف به؟ |
 | ~90 | 90 | Is it actually immoral to slip a bribe that moves someone you love up a broken medical list ahead of a poorer stranger? | هل من غير الأخلاقي فعلاً أن تدفع رشوة لتقديم شخص تحبه في قائمة انتظار طبية فاسدة على حساب غريب أفقر؟ |
 
 #### `score_energy_pace`
@@ -302,6 +302,6 @@
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | What part of being human makes you doubt we are really just meat and brain chemistry? | ما الشيء في طبيعتنا البشرية الذي يجعلك تشك أننا مجرد لحم وكيمياء دماغ؟ |
 | ~30 | 30 | What casual throwaway comment from someone accidentally changed your entire life path? | ما التعليق العابر الذي قاله لك شخص دون قصد، وغيّر مسار حياتك بالكامل؟ |
-| ~50 | 50 | When did a tiny crumb of authority make you secretly enjoy watching someone wait, ask politely, or sweat for your approval? | متى جعلك فتات صغير من السلطة تستمتع في سرك برؤية شخص ينتظر أو يترجى أو يتصبب عرقاً لينال موافقتك؟ |
+| ~50 | 50 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل شعرت يوماً بنشوة خفية عندما امتلكت أفضلية أو سلطة صغيرة على شخص يتعالى عليك عادةً، ولو لدقيقة؟ |
 | ~70 | 70 | What is something surprisingly minor that instantly makes you feel ridiculously fancy and sophisticated? | ما التفصيل البسيط الذي يشعرك فوراً وكأنك شخص راقٍ ومترف لدرجة تضحك؟ |
 | ~90 | 90 | If we had to play werewolf right now, who at this table is getting voted out first? | لو لعبنا لعبة «المستذئب» الآن، من أول شخص على هذه الطاولة سنصوّت لإخراجه؟ |

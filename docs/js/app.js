@@ -1287,8 +1287,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=10479"),
-      fetch("data/taxonomy.json?v=10479"),
+      fetch("data/questions.min.json?v=10479-p2"),
+      fetch("data/taxonomy.json?v=10479-p2"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();
