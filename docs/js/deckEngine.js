@@ -21,12 +21,49 @@ export function normalizeSelectedTiers(cfg) {
   return set;
 }
 
+function hashString32(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+export function pickCardPlayerNames(players, seed, cardId, count, rotationIdx = 0) {
+  const clean = (Array.isArray(players) ? players : []).map((p) => String(p || "").trim()).filter(Boolean);
+  if (clean.length < count || count <= 0) return [];
+  const combinedSeed = (Number(seed || 42) ^ hashString32(String(cardId || "")) ^ Math.imul(rotationIdx + 1, 2654435761)) >>> 0;
+  const rng = mulberry32(combinedSeed);
+  const pool = [...clean];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
+
+export function dynamicRequiredCount(mode) {
+  if (mode === "rank3") return 3;
+  if (mode === "vs2" || mode === "spotlight2") return 2;
+  return 0;
+}
+
+export function dynamicMinPlayers(mode) {
+  if (mode === "rank3") return 4;
+  if (mode === "vs2" || mode === "spotlight2") return 3;
+  return 1;
+}
+
 export class DeckEngine {
   constructor(payload, taxonomy) {
     this.enums = payload.enums;
     this.taxonomy = taxonomy || {};
     this.byId = new Map();
     this.questions = payload.q.map((row) => {
+      const dynamic_mode = row[19] || "";
+      const dynamic_text_en = row[20] || "";
+      const dynamic_text_ar = row[21] || "";
       const q = {
         id: row[0],
         text_en: row[1],
@@ -50,14 +87,27 @@ export class DeckEngine {
         est_discussion_mins: row[16],
         quality_score: row[17],
         concept_cluster_id: row[18],
+        dynamic_mode,
+        dynamic_text_en,
+        dynamic_text_ar,
+        min_players: dynamicMinPlayers(dynamic_mode),
       };
       this.byId.set(q.id, q);
       return q;
     });
   }
 
-  _isPointingOnly(q, cats) {
-    // Omit point_at_someone prompts for smaller groups unless group_dynamic is explicitly chosen
+  _isEligibleDynamic(q, cfg, playerCount) {
+    if (!q.dynamic_mode) return false;
+    const enabled = cfg.playerNamesMode !== false;
+    return enabled && playerCount >= q.min_players;
+  }
+
+  _isPointingOnly(q, cats, cfg = {}, playerCount = 1) {
+    // Allow dynamic player-name cards whenever enabled & enough players are present
+    if (this._isEligibleDynamic(q, cfg, playerCount)) return false;
+    // Otherwise omit point_at_someone prompts unless group_dynamic is explicitly chosen
+    if (q.dynamic_mode && playerCount < q.min_players) return true;
     if (cats.has("group_dynamic")) return false;
     return q.group_formats.includes("point_at_someone");
   }
@@ -77,7 +127,7 @@ export class DeckEngine {
     return "everyone";
   }
 
-  countMatches(cfg) {
+  countMatches(cfg, playerCount = 1) {
     const allowedTiers = normalizeSelectedTiers(cfg);
     const cats = new Set(cfg.categories || []);
     const themes = new Set(cfg.themes || []);
@@ -86,7 +136,7 @@ export class DeckEngine {
     for (const q of this.questions) {
       if (!allowedTiers.has(q.tierLevel)) continue;
       if (cats.size > 0 && !cats.has(q.primary_category)) continue;
-      if (this._isPointingOnly(q, cats)) continue;
+      if (this._isPointingOnly(q, cats, cfg, playerCount)) continue;
       if (themes.size > 0) {
         const hasTheme = q.theme_flavors.some((t) => themes.has(t));
         if (!hasTheme && q.is_theme_sprinkle) continue;
@@ -96,7 +146,7 @@ export class DeckEngine {
     return count;
   }
 
-  buildDeck(cfg, { deckSize = 60, excludeIds = new Set(), deprioritizedIds = new Set() } = {}) {
+  buildDeck(cfg, { deckSize = 60, excludeIds = new Set(), deprioritizedIds = new Set(), playerCount = 1 } = {}) {
     const allowedTiers = normalizeSelectedTiers(cfg);
     const rel = cfg.relationship || "casual_friends";
     const cats = new Set(cfg.categories || []);
@@ -104,21 +154,22 @@ export class DeckEngine {
     const targetSliders = cfg.sliders || [45, 45, 35, 30, 30, 42, 74, 48, 70];
     const sprinkleRatio = Math.max(0, Math.min(0.6, cfg.sprinkleRatio ?? 0.25));
     const rng = mulberry32(Number(cfg.seed || 42));
+    const dynActive = cfg.playerNamesMode !== false && playerCount >= 3;
 
     // Three strict priority buckets (never repeat seen/disliked while fresh unseen cards exist):
     // 0: Fresh unseen (not in excludeIds, not in deprioritizedIds)
     // 1: Previously seen (in excludeIds, not in deprioritizedIds)
     // 2: Disliked/skipped last resort (in deprioritizedIds)
     const buckets = [
-      { uni: [], themed: [] },
-      { uni: [], themed: [] },
-      { uni: [], themed: [] },
+      { uni: [], themed: [], dyn: [] },
+      { uni: [], themed: [], dyn: [] },
+      { uni: [], themed: [], dyn: [] },
     ];
 
     for (const q of this.questions) {
       if (!allowedTiers.has(q.tierLevel)) continue;
       if (cats.size > 0 && !cats.has(q.primary_category)) continue;
-      if (this._isPointingOnly(q, cats)) continue;
+      if (this._isPointingOnly(q, cats, cfg, playerCount)) continue;
 
       if (themes.size > 0 && q.is_theme_sprinkle) {
         if (!q.theme_flavors.some((t) => themes.has(t))) continue;
@@ -131,7 +182,6 @@ export class DeckEngine {
       dist /= 9.0;
 
       // Smooth relevance score converted to Efraimidis-Spirakis weighted sampling key (without replacement).
-      // High-fit cards stay strongly favored without locking every room into the same deterministic top-60.
       const sliderFit = Math.max(0, 100 - dist * 1.45);
       const qualityFit = Math.max(0, q.quality_score - 80) * 1.1;
       const relBonus = q.relationship_tiers.includes(rel) ? 14 : 0;
@@ -142,18 +192,26 @@ export class DeckEngine {
 
       const bIdx = deprioritizedIds.has(q.id) ? 2 : excludeIds.has(q.id) ? 1 : 0;
       const bucket = buckets[bIdx];
-      if (q.is_theme_sprinkle) bucket.themed.push({ q, sampleKey });
-      else bucket.uni.push({ q, sampleKey });
+      if (dynActive && q.dynamic_mode && playerCount >= q.min_players) {
+        bucket.dyn.push({ q, sampleKey });
+      } else if (q.is_theme_sprinkle) {
+        bucket.themed.push({ q, sampleKey });
+      } else {
+        bucket.uni.push({ q, sampleKey });
+      }
     }
 
     for (const b of buckets) {
       b.uni.sort((a, bItem) => bItem.sampleKey - a.sampleKey);
       b.themed.sort((a, bItem) => bItem.sampleKey - a.sampleKey);
+      b.dyn.sort((a, bItem) => bItem.sampleKey - a.sampleKey);
     }
 
     const effectiveRatio = themes.size > 0 ? Math.max(sprinkleRatio, 0.45) : sprinkleRatio;
-    const targetThemed = Math.round(deckSize * effectiveRatio);
-    const targetUni = deckSize - targetThemed;
+    const targetDyn = dynActive ? Math.round(deckSize * 0.22) : 0;
+    const remainingAfterDyn = deckSize - targetDyn;
+    const targetThemed = Math.round(remainingAfterDyn * effectiveRatio);
+    const targetUni = remainingAfterDyn - targetThemed;
 
     const picked = [];
     const usedClusters = new Set();
@@ -173,10 +231,17 @@ export class DeckEngine {
     };
 
     // Pass 1: fill strictly from fresh unseen bucket first, then seen, then disliked
+    let dynLeft = targetDyn;
     let uniLeft = targetUni;
     let themedLeft = targetThemed;
     for (const b of buckets) {
       if (picked.length >= deckSize) break;
+      if (dynLeft > 0) {
+        const beforeDyn = picked.length;
+        tryTake(b.dyn, dynLeft);
+        dynLeft = Math.max(0, dynLeft - (picked.length - beforeDyn));
+      }
+
       const beforeUni = picked.length;
       tryTake(b.uni, uniLeft);
       uniLeft = Math.max(0, uniLeft - (picked.length - beforeUni));
@@ -191,6 +256,7 @@ export class DeckEngine {
       if (picked.length >= deckSize) break;
       tryTake(b.uni, deckSize - picked.length);
       if (picked.length < deckSize) tryTake(b.themed, deckSize - picked.length);
+      if (picked.length < deckSize) tryTake(b.dyn, deckSize - picked.length);
     }
 
     // Pass 3: if still short on tiny filters, relax cluster spacing (never repeat same ID)
@@ -198,6 +264,7 @@ export class DeckEngine {
       if (picked.length >= deckSize) break;
       tryTake(b.uni, deckSize - picked.length, true);
       if (picked.length < deckSize) tryTake(b.themed, deckSize - picked.length, true);
+      if (picked.length < deckSize) tryTake(b.dyn, deckSize - picked.length, true);
     }
 
     // Full seeded Fisher-Yates shuffle across the entire deck
@@ -206,18 +273,22 @@ export class DeckEngine {
       [picked[i], picked[j]] = [picked[j], picked[i]];
     }
 
-    // Light anti-clump pass so consecutive cards vary category & concept cluster
+    // Light anti-clump pass: vary category, cluster, and avoid back-to-back dynamic cards
     for (let i = 1; i < picked.length; i++) {
       const prev = picked[i - 1];
       const cur = picked[i];
+      const sameDyn = Boolean(prev.dynamic_mode) && Boolean(cur.dynamic_mode);
       if (
+        sameDyn ||
         cur.primary_category === prev.primary_category ||
         (cur.concept_cluster_id && cur.concept_cluster_id === prev.concept_cluster_id)
       ) {
-        const limit = Math.min(picked.length, i + 6);
+        const limit = Math.min(picked.length, i + 7);
         for (let k = i + 1; k < limit; k++) {
           const cand = picked[k];
+          const candSameDyn = Boolean(prev.dynamic_mode) && Boolean(cand.dynamic_mode);
           if (
+            !candSameDyn &&
             cand.primary_category !== prev.primary_category &&
             (!cand.concept_cluster_id || cand.concept_cluster_id !== prev.concept_cluster_id)
           ) {

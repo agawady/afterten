@@ -10,7 +10,11 @@ import {
   SLIDER_META,
   THEME_LABELS,
 } from "./config.js";
-import { DeckEngine } from "./deckEngine.js";
+import {
+  DeckEngine,
+  dynamicRequiredCount,
+  pickCardPlayerNames,
+} from "./deckEngine.js";
 import { FeedbackStore } from "./feedbackStore.js";
 import {
   buildInviteURL,
@@ -108,6 +112,7 @@ const state = {
     categories: [],
     themes: [],
     sprinkleRatio: 0.25,
+    playerNamesMode: true,
     seed: cryptoSeed(),
   },
   room: {
@@ -198,8 +203,18 @@ const roomSync = createRoomSync({
   },
   onPlayersChange(players) {
     if (Array.isArray(players) && players.length) {
+      const prevCount = state.room.players.length;
       state.room.players = players;
-      if (state.view === "room") renderRoomPlayers();
+      if (state.view === "room") {
+        renderRoomPlayers();
+        if (
+          canControlRoom() &&
+          state.room.cfg?.playerNamesMode !== false &&
+          ((prevCount < 3 && players.length >= 3) || (prevCount < 4 && players.length >= 4))
+        ) {
+          recalibrateLiveDeck();
+        }
+      }
     }
   },
   onStatusChange(mode, peerCount) {
@@ -244,10 +259,12 @@ function applyHostSnapshot(p) {
       r.deck = state.engine.buildDeck(p.cfg, {
         deckSize: 60,
         deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
+        playerCount: (p.players || r.players || []).length,
       });
     }
   }
   if (Array.isArray(p.players)) r.players = p.players;
+  if (Array.isArray(p.activeCardNames)) r.activeCardNames = p.activeCardNames;
   if (p.hostName) r.ownerName = p.hostName;
   if (typeof p.activePlayerIdx === "number") r.activePlayerIdx = p.activePlayerIdx;
 
@@ -283,6 +300,7 @@ function getRoomSnapshot() {
     cfg: r.cfg,
     hostName: r.ownerName,
     currentCardId: current ? current.id : null,
+    activeCardNames: Array.isArray(r.activeCardNames) ? r.activeCardNames : [],
     cardIdx: r.cardIdx,
     deckLength: r.deck.length,
     players: r.players,
@@ -541,6 +559,17 @@ function renderCreateView() {
   }
   $("playStyleDescHint").textContent = state.lang === "ar" ? activePs.descAr : activePs.descEn;
 
+  // Player-name dynamic cards toggle (auto-activates at 3+ players)
+  const pnOn = cfg.playerNamesMode !== false;
+  const pnBtn = $("createPlayerNamesToggle");
+  if (pnBtn) {
+    pnBtn.classList.toggle("active", pnOn);
+    pnBtn.setAttribute("aria-pressed", String(pnOn));
+    $("createPlayerNamesLabel").textContent = t("playerNamesToggleLabel");
+    $("createPlayerNamesState").textContent = pnOn ? (state.lang === "ar" ? "تلقائي" : "AUTO") : (state.lang === "ar" ? "مغلق" : "OFF");
+    $("createPlayerNamesHint").textContent = pnOn ? t("playerNamesHintWaiting") : t("playerNamesHintOff");
+  }
+
   // Presets (shown first with Default badge & tier pill)
   const presetsWrap = $("presetsGrid");
   presetsWrap.innerHTML = "";
@@ -654,6 +683,7 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
     deckSize: 60,
     excludeIds: isHost ? state.seenIds : new Set(),
     deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
+    playerCount: isHost ? 1 : (initialPayload?.players || []).length,
   });
   if (deck[0]?.id) markQuestionSeen(deck[0].id);
 
@@ -671,6 +701,7 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
       ? [myName]
       : (initialPayload?.players || [normalizedCfg.hostName || "Owner", myName].filter((v, i, a) => v && a.indexOf(v) === i)),
     activePlayerIdx: initialPayload?.activePlayerIdx || 0,
+    activeCardNames: Array.isArray(initialPayload?.activeCardNames) ? initialPayload.activeCardNames : [],
     myName,
     syncMode,
     peerCount: syncMode === "guest_live" ? 1 : 0,
@@ -740,6 +771,24 @@ function renderRoomPlayers() {
   const isAdmin = canControlRoom();
   $("playersCountBadge").textContent = String(r.players.length);
   $("soloInviteBanner").classList.toggle("hidden", !(isAdmin && r.isHost && r.players.length <= 1 && !r.inviteDismissed));
+  const pnEnabled = r.cfg?.playerNamesMode !== false;
+  const roomPnBtn = $("roomPlayerNamesToggle");
+  if (roomPnBtn) {
+    roomPnBtn.classList.toggle("active", pnEnabled);
+    roomPnBtn.disabled = !isAdmin;
+    roomPnBtn.setAttribute("aria-pressed", String(pnEnabled));
+    roomPnBtn.textContent = state.lang === "ar"
+      ? `🎲 أسئلة بالأسامي: ${pnEnabled ? "مفعّلة" : "مغلقة"}`
+      : `🎲 Player-Name Cards: ${pnEnabled ? "ON" : "OFF"}`;
+    const pnHint = $("roomPlayerNamesHint");
+    if (pnHint) {
+      pnHint.textContent = !pnEnabled
+        ? t("playerNamesHintOff")
+        : r.players.length >= 3
+          ? t("playerNamesHintActive")
+          : t("playerNamesHintWaiting");
+    }
+  }
   const roster = $("playersRoster");
   roster.innerHTML = "";
   r.players.forEach((name, idx) => {
@@ -775,6 +824,7 @@ function recalibrateLiveDeck() {
     deckSize: 60,
     excludeIds,
     deprioritizedIds: deprio,
+    playerCount: r.players.length,
   }).filter((q) => !playedIds.has(q.id));
 
   r.deck = [
@@ -870,6 +920,22 @@ function renderRoomView() {
 
   $("cardCounterText").textContent = `${r.cardIdx + 1} ${t("cardOf")} ${r.deck.length}`;
 
+  // Resolve dynamic player names safely (Host authoritative, Guests receive via activeCardNames)
+  const reqNames = dynamicRequiredCount(q.dynamic_mode);
+  let activeDynNames = [];
+  if (reqNames > 0 && r.cfg?.playerNamesMode !== false && r.players.length >= q.min_players) {
+    if (Array.isArray(r.activeCardNames) && r.activeCardNames.length === reqNames && !canControlRoom()) {
+      activeDynNames = r.activeCardNames;
+    } else if (Array.isArray(r.activeCardNames) && r.activeCardNames.length === reqNames && r.activeCardNames.every((n) => r.players.includes(n))) {
+      activeDynNames = r.activeCardNames;
+    } else {
+      activeDynNames = pickCardPlayerNames(r.players, r.cfg?.seed || 42, q.id, reqNames, r.cardIdx);
+      r.activeCardNames = activeDynNames;
+    }
+  } else {
+    r.activeCardNames = [];
+  }
+
   // Badges
   const badgesEl = $("cardBadges");
   badgesEl.innerHTML = "";
@@ -885,6 +951,10 @@ function renderRoomView() {
   };
 
   if (tierMeta) addTag(state.lang === "ar" ? tierMeta.ar : tierMeta.en, "meta-tag tier");
+  if (q.dynamic_mode && activeDynNames.length > 0) {
+    const dKey = q.dynamic_mode === "rank3" ? "dynBadgeRank3" : q.dynamic_mode === "spotlight2" ? "dynBadgeSpotlight2" : "dynBadgeVs2";
+    addTag(t(dKey), "meta-tag dyn");
+  }
   if (catMeta) addTag(`${catMeta.icon} ${state.lang === "ar" ? catMeta.ar : catMeta.en}`);
   if (mechMeta) addTag(state.lang === "ar" ? mechMeta.ar : mechMeta.en);
   addTag(state.lang === "ar" ? `${q.est_discussion_mins} د` : `${q.est_discussion_mins}m`);
@@ -897,13 +967,39 @@ function renderRoomView() {
     }
   }
 
-  // Question & Peek
-  const primaryTxt = state.lang === "ar" ? q.text_ar : q.text_en;
-  const secondaryTxt = state.lang === "ar" ? q.text_en : q.text_ar;
-  $("cardQuestionText").textContent = primaryTxt;
+  // Question & Peek (rendered safely via DOM nodes so player names never inject HTML!)
+  const renderCardTemplate = (el, templateText, names) => {
+    el.textContent = "";
+    if (!names || names.length === 0) {
+      el.textContent = templateText;
+      return;
+    }
+    const parts = String(templateText).split(/(\{p[123]\})/g);
+    for (const part of parts) {
+      const m = part.match(/^\{p([123])\}$/);
+      if (m) {
+        const nameVal = names[Number(m[1]) - 1] || part;
+        const pill = document.createElement("span");
+        pill.className = "player-name-pill";
+        pill.textContent = nameVal;
+        el.appendChild(pill);
+      } else if (part) {
+        el.appendChild(document.createTextNode(part));
+      }
+    }
+  };
+
+  const primaryTemplate = (activeDynNames.length > 0)
+    ? (state.lang === "ar" ? q.dynamic_text_ar : q.dynamic_text_en)
+    : (state.lang === "ar" ? q.text_ar : q.text_en);
+  const secondaryTemplate = (activeDynNames.length > 0)
+    ? (state.lang === "ar" ? q.dynamic_text_en : q.dynamic_text_ar)
+    : (state.lang === "ar" ? q.text_en : q.text_ar);
+
+  renderCardTemplate($("cardQuestionText"), primaryTemplate, activeDynNames);
   const peekEl = $("cardPeekText");
   if (r.peekOtherLang) {
-    peekEl.textContent = secondaryTxt;
+    renderCardTemplate(peekEl, secondaryTemplate, activeDynNames);
     peekEl.dir = state.lang === "ar" ? "ltr" : "rtl";
     peekEl.classList.remove("hidden");
   } else {
@@ -991,6 +1087,7 @@ function advanceCard(delta = 1) {
       deckSize: 40,
       excludeIds,
       deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
+      playerCount: r.players.length,
     }).filter((q) => !existingIds.has(q.id));
     if (extra.length > 0) {
       r.deck.push(...extra);
@@ -999,7 +1096,14 @@ function advanceCard(delta = 1) {
 
   next = Math.max(0, Math.min(r.deck.length - 1, next));
   r.cardIdx = next;
-  if (r.deck[r.cardIdx]?.id) markQuestionSeen(r.deck[r.cardIdx].id);
+  const nextCard = r.deck[r.cardIdx];
+  if (nextCard?.id) markQuestionSeen(nextCard.id);
+  const reqN = nextCard ? dynamicRequiredCount(nextCard.dynamic_mode) : 0;
+  if (reqN > 0 && r.cfg?.playerNamesMode !== false && r.players.length >= nextCard.min_players) {
+    r.activeCardNames = pickCardPlayerNames(r.players, r.cfg?.seed || 42, nextCard.id, reqN, r.cardIdx);
+  } else {
+    r.activeCardNames = [];
+  }
   if (delta > 0 && r.players.length > 1) {
     r.activePlayerIdx = (r.activePlayerIdx + 1) % r.players.length;
   }
@@ -1245,6 +1349,22 @@ function bindEvents() {
   $("togglePlayersBtn").addEventListener("click", () => {
     $("playersDrawer").classList.toggle("hidden");
   });
+  const createPnToggle = $("createPlayerNamesToggle");
+  if (createPnToggle) {
+    createPnToggle.addEventListener("click", () => {
+      state.createCfg.playerNamesMode = state.createCfg.playerNamesMode === false;
+      renderCreateView();
+    });
+  }
+  const roomPnToggle = $("roomPlayerNamesToggle");
+  if (roomPnToggle) {
+    roomPnToggle.addEventListener("click", () => {
+      if (!canControlRoom() || !state.room.cfg) return;
+      state.room.cfg.playerNamesMode = state.room.cfg.playerNamesMode === false;
+      recalibrateLiveDeck();
+      renderRoomView();
+    });
+  }
   $("toggleSlidersBtn").addEventListener("click", () => {
     if (!canControlRoom()) return;
     $("slidersDrawer").classList.toggle("hidden");
@@ -1277,12 +1397,21 @@ function bindEvents() {
         return;
       }
     }
+    const prevCount = state.room.players.length;
     if (!state.room.players.some((p) => p.trim().toLowerCase() === name.toLowerCase())) {
       state.room.players.push(name);
     }
     $("addPlayerInput").value = "";
     renderRoomPlayers();
-    if (state.room.isHost && !roomSync.isCloud) roomSync.broadcastState(getRoomSnapshot());
+    if (
+      canControlRoom() &&
+      state.room.cfg?.playerNamesMode !== false &&
+      ((prevCount < 3 && state.room.players.length >= 3) || (prevCount < 4 && state.room.players.length >= 4))
+    ) {
+      recalibrateLiveDeck();
+    } else if (state.room.isHost && !roomSync.isCloud) {
+      roomSync.broadcastState(getRoomSnapshot());
+    }
   });
 
   $("peekLangBtn").addEventListener("click", () => {
@@ -1366,8 +1495,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=8479-clean"),
-      fetch("data/taxonomy.json?v=8479-clean"),
+      fetch("data/questions.min.json?v=8661-dyn"),
+      fetch("data/taxonomy.json?v=8661-dyn"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();

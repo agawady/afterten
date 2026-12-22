@@ -75,6 +75,9 @@ def build() -> None:
                 int(r.get("est_discussion_mins") or 5),
                 int(r.get("quality_score") or 85),
                 r.get("concept_cluster_id") or "",
+                r.get("dynamic_mode") or "",
+                r.get("dynamic_text_en") or "",
+                r.get("dynamic_text_ar") or "",
             ]
         )
 

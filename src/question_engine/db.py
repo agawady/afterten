@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS questions (
     follow_up_ar TEXT,
     twist_variant_en TEXT,
     twist_variant_ar TEXT,
+    dynamic_mode TEXT NOT NULL DEFAULT '',
+    dynamic_text_en TEXT NOT NULL DEFAULT '',
+    dynamic_text_ar TEXT NOT NULL DEFAULT '',
 
     original_language TEXT NOT NULL DEFAULT 'en',
     raw_text_original TEXT NOT NULL,

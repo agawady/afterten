@@ -141,6 +141,14 @@
               <div id="playStyleGrid" class="playstyle-segmented"></div>
               <p id="playStyleDescHint" class="muted tiny-text play-hint-line"></p>
             </div>
+
+            <div class="dyn-toggle-row mt-md">
+              <button id="createPlayerNamesToggle" class="dyn-toggle-btn active" type="button" aria-pressed="true">
+                <span id="createPlayerNamesLabel">🎲 Player-Name Matchups (auto at 3+ players)</span>
+                <span id="createPlayerNamesState" class="dyn-state-pill">ON</span>
+              </button>
+              <span id="createPlayerNamesHint" class="muted tiny-text">Auto-activates as soon as 3+ players are in the room!</span>
+            </div>
           </div>
 
           <!-- Optional Collapsible Fine-Tuning -->
@@ -269,6 +277,10 @@
           <span id="hotSeatHint" class="muted tiny-text">Owner can tap any player to put them in the spotlight turn.</span>
         </div>
         <div id="playersRoster" class="roster-chips mt-sm"></div>
+        <div class="dyn-drawer-bar mt-sm">
+          <button id="roomPlayerNamesToggle" class="tier-mini-btn active" type="button" aria-pressed="true">🎲 Player-Name Cards: ON</button>
+          <span id="roomPlayerNamesHint" class="muted tiny-text"></span>
+        </div>
         <form id="addPlayerForm" class="inline-form mt-sm">
           <input id="addPlayerInput" type="text" maxlength="32" placeholder="Add local player name..." />
           <button id="addPlayerBtn" class="btn btn-secondary btn-sm" type="submit">Add</button>

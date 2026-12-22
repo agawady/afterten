@@ -92,4 +92,24 @@ const officeDeck = engine.buildDeck({ selectedTiers: [1], relationship: "coworke
 assert.ok(officeDeck.every((q) => q.tierLevel === 1), "Office Safe deck leaked non-Tier-1 card!");
 console.log(`PASS 4b: Office Safe purity 100% Tier 1 (${officeDeck.length}/60).`);
 
+// 5. Dynamic player-name auto-gating tests
+const d1 = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 101 }, { deckSize: 60, playerCount: 1 });
+const d2 = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 101 }, { deckSize: 60, playerCount: 2 });
+assert.equal(d1.filter((q) => q.dynamic_mode).length, 0, "playerCount=1 must yield 0 dynamic cards");
+assert.equal(d2.filter((q) => q.dynamic_mode).length, 0, "playerCount=2 must yield 0 dynamic cards");
+
+const d3 = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 101 }, { deckSize: 60, playerCount: 3 });
+const d3Dyn = d3.filter((q) => q.dynamic_mode);
+assert.ok(d3Dyn.length >= 6, `Expected >=6 dynamic cards at 3 players, got ${d3Dyn.length}`);
+assert.equal(d3Dyn.filter((q) => q.dynamic_mode === "rank3").length, 0, "rank3 must NOT appear at 3 players");
+
+const d4 = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 101 }, { deckSize: 60, playerCount: 4 });
+const d4Dyn = d4.filter((q) => q.dynamic_mode);
+assert.ok(d4Dyn.length >= 8, `Expected >=8 dynamic cards at 4 players, got ${d4Dyn.length}`);
+
+const dOff = engine.buildDeck({ ...chill, playerNamesMode: false, seed: 101 }, { deckSize: 60, playerCount: 5 });
+assert.equal(dOff.filter((q) => q.dynamic_mode).length, 0, "playerNamesMode=false must yield 0 dynamic cards");
+
+console.log(`PASS 5: Dynamic auto-gating OK (p1=0, p2=0, p3=${d3Dyn.length} w/0 rank3, p4=${d4Dyn.length}, off=0).`);
+
 console.log("\nALL RANDOMIZATION & STEERING TESTS PASSED!");

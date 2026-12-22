@@ -32,6 +32,7 @@ export function encodeRoomHash(cfg) {
     c: cfg.categories || [],
     m: cfg.themes || [],
     d: cfg.seed || 101,
+    pn: cfg.playerNamesMode !== false ? 1 : 0,
   };
   const json = JSON.stringify(compact);
   const bytes = new TextEncoder().encode(json);
@@ -69,6 +70,7 @@ export function decodeRoomHash(encoded) {
       categories: Array.isArray(obj.c) ? obj.c : [],
       themes: Array.isArray(obj.m) ? obj.m : [],
       seed: Number(obj.d || 101),
+      playerNamesMode: obj.pn !== 0,
     };
   } catch {
     return null;
@@ -167,6 +169,7 @@ export class FirebaseRoomSync {
           ownerNameKey,
           cfg: snap.cfg,
           currentCardId: snap.currentCardId || null,
+          activeCardNames: Array.isArray(snap.activeCardNames) ? snap.activeCardNames : [],
           cardIdx: snap.cardIdx || 0,
           deckLength: snap.deckLength || 60,
           activePlayerIdx: snap.activePlayerIdx || 0,
@@ -282,6 +285,7 @@ export class FirebaseRoomSync {
         cfg: rd.cfg,
         hostName: rd.ownerName,
         currentCardId: rd.currentCardId || null,
+        activeCardNames: Array.isArray(rd.activeCardNames) ? rd.activeCardNames : [],
         cardIdx: rd.cardIdx || 0,
         deckLength: rd.deckLength || 60,
         players: initialPlayers,
@@ -301,6 +305,7 @@ export class FirebaseRoomSync {
               cfg: d.cfg,
               hostName: d.ownerName,
               currentCardId: d.currentCardId || null,
+              activeCardNames: Array.isArray(d.activeCardNames) ? d.activeCardNames : [],
               cardIdx: d.cardIdx || 0,
               deckLength: d.deckLength || 60,
               activePlayerIdx: d.activePlayerIdx || 0,
@@ -376,6 +381,7 @@ export class FirebaseRoomSync {
       await fs.updateDoc(roomRef, {
         cfg: snapshot.cfg,
         currentCardId: snapshot.currentCardId || null,
+        activeCardNames: Array.isArray(snapshot.activeCardNames) ? snapshot.activeCardNames : [],
         cardIdx: snapshot.cardIdx || 0,
         deckLength: snapshot.deckLength || 60,
         activePlayerIdx: snapshot.activePlayerIdx || 0,
