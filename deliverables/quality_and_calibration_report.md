@@ -2,27 +2,27 @@
 
 ## 1. Executive Summary & Acceptance Gate Verification
 
-- **Production Questions:** `10,479`
+- **Production Questions:** `8,479`
 - **Raw Extracted Candidates:** `70,814` across `691` unique crawled domains
-- **Production Unique Root Domains:** `274`
+- **Production Unique Root Domains:** `263`
 - **Bilingual Parity (EN + Light Modern MSA AR):** `100.0%`
-- **Theme Sprinkle Split:** `28.6%` themed (`2,997`) / `71.4%` pure universal
+- **Theme Sprinkle Split:** `27.35%` themed (`2,319`) / `72.65%` pure universal
 - **Read-Aloud Conciseness (<= 28 words EN):** `99.99%`
-- **Max Framing Template Share:** `4.332%` (limit <= 2.0%)
-- **Min Slider Quintile Share (across all 45 quintiles):** `4.33%` (limit >= 10.0%)
+- **Max Framing Template Share:** `4.541%` (limit <= 2.0%)
+- **Min Slider Quintile Share (across all 45 quintiles):** `4.06%` (limit >= 10.0%)
 
 ### Quantitative Acceptance Gates
 
 | Gate | Status |
 | :--- | :---: |
-| `production_ge_10000` | PASS |
+| `production_ge_10000` | FAIL |
 | `bilingual_parity_100pct` | PASS |
 | `all_categories_ge_1000` | FAIL |
 | `core_relationships_ge_2000` | FAIL |
-| `tier5_ge_1200` | PASS |
+| `tier5_ge_1200` | FAIL |
 | `zero_boundary_leaks` | FAIL |
 | `sprinkle_ratio_20_30pct` | PASS |
-| `all_12_themes_ge_150` | PASS |
+| `all_12_themes_ge_150` | FAIL |
 | `all_slider_quintiles_ge_10pct` | FAIL |
 | `unique_domains_ge_250` | PASS |
 | `max_template_le_2pct` | FAIL |
@@ -32,14 +32,14 @@
 
 ## 2. Quality Scores, Arabic Naturalness & Multi-Agent Bounce-Back Proof
 
-- Mean `quality_score`: **87.19** (min 82)
-- Mean `playtest_engagement_score`: **86.94** (min 80)
-- Mean `originality_score`: **81.73** (min 75)
-- Mean `translation_quality_score`: **91.93** (min 85)
-- Mean `arabic_naturalness_score`: **91.25** (min 85)
-- Promoted after `agent_playtester` ↔ `agent_refiner` rewrite cycle: **4,198** (40.06%)
-- Promoted after `agent_arabic_critic` ↔ `agent_localizer` retranslation cycle: **2,845** (27.15%)
-- Boundary-tag leaks: **24** | Cliché leaks: **0** | Arabic anti-pattern leaks: **0**
+- Mean `quality_score`: **87.45** (min 82)
+- Mean `playtest_engagement_score`: **87.15** (min 80)
+- Mean `originality_score`: **81.45** (min 75)
+- Mean `translation_quality_score`: **91.99** (min 85)
+- Mean `arabic_naturalness_score`: **91.34** (min 85)
+- Promoted after `agent_playtester` ↔ `agent_refiner` rewrite cycle: **3,746** (44.18%)
+- Promoted after `agent_arabic_critic` ↔ `agent_localizer` retranslation cycle: **2,294** (27.06%)
+- Boundary-tag leaks: **15** | Cliché leaks: **0** | Arabic anti-pattern leaks: **0**
 
 ## 3. Coverage Matrices (Categories, Boundary Tiers, Relationships & 12 Theme Flavors)
 
@@ -47,68 +47,68 @@
 
 | Primary Category | Count |
 | :--- | ---: |
-| `icebreaker` | 623 |
-| `familiarity` | 2,643 |
-| `playful_debate` | 2,293 |
-| `intellectual` | 949 |
-| `deep_bond` | 1,706 |
-| `spicy_unfiltered` | 1,520 |
-| `group_dynamic` | 745 |
+| `icebreaker` | 496 |
+| `familiarity` | 2,228 |
+| `playful_debate` | 1,715 |
+| `intellectual` | 736 |
+| `deep_bond` | 1,491 |
+| `spicy_unfiltered` | 1,206 |
+| `group_dynamic` | 607 |
 
 ### Boundary Tiers (Min 1,200 in `tier_5_no_limits`)
 
 | Boundary Tier | Count |
 | :--- | ---: |
-| `tier_1_universal_safe` | 1,295 |
-| `tier_2_casual_candid` | 3,814 |
-| `tier_3_bold_personal` | 2,945 |
-| `tier_4_spicy_deep` | 1,165 |
-| `tier_5_no_limits` | 1,260 |
+| `tier_1_universal_safe` | 1,001 |
+| `tier_2_casual_candid` | 3,085 |
+| `tier_3_bold_personal` | 2,425 |
+| `tier_4_spicy_deep` | 947 |
+| `tier_5_no_limits` | 1,021 |
 
 ### Relationship Tiers (Min 2,000 for Core Tiers)
 
 | Relationship Tier | Compatible Questions |
 | :--- | ---: |
-| `strangers` | 1,285 |
-| `coworkers` | 2,341 |
-| `new_acquaintances` | 2,295 |
-| `casual_friends` | 6,838 |
-| `close_friends` | 9,914 |
-| `best_friends` | 6,932 |
-| `couples` | 1,725 |
-| `family` | 875 |
+| `strangers` | 1,007 |
+| `coworkers` | 1,797 |
+| `new_acquaintances` | 1,867 |
+| `casual_friends` | 5,504 |
+| `close_friends` | 8,035 |
+| `best_friends` | 5,716 |
+| `couples` | 1,485 |
+| `family` | 723 |
 
 ### Thematic Flavor Sprinkles (Min 150 Each Across 12 Flavors)
 
 | Theme Flavor | Count |
 | :--- | ---: |
-| `universal` | 7,482 |
-| `movies_tv` | 225 |
-| `travel` | 206 |
-| `tech_ai` | 222 |
-| `music` | 178 |
-| `food` | 254 |
-| `work_ambition` | 544 |
-| `sports` | 152 |
-| `books_ideas` | 173 |
-| `gaming` | 151 |
-| `psychology` | 378 |
-| `money_lifestyle` | 314 |
-| `pop_culture` | 276 |
+| `universal` | 6,160 |
+| `movies_tv` | 196 |
+| `travel` | 176 |
+| `tech_ai` | 162 |
+| `music` | 158 |
+| `food` | 199 |
+| `work_ambition` | 384 |
+| `sports` | 103 |
+| `books_ideas` | 126 |
+| `gaming` | 83 |
+| `psychology` | 319 |
+| `money_lifestyle` | 248 |
+| `pop_culture` | 223 |
 
 ## 4. Full-Range 9-Axis Slider Quintile Distribution (Min 10% Per Quintile)
 
 | Slider Axis | 0-20 | 21-40 | 41-60 | 61-80 | 81-100 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| `score_intellectual` | 43.66% | 23.93% | 16.27% | 11.8% | 4.33% |
-| `score_embarrassing` | 28.01% | 26.49% | 21.32% | 16.16% | 8.03% |
-| `score_emotional_depth` | 39.86% | 23.47% | 14.27% | 13.09% | 9.31% |
-| `score_sensitivity` | 29.06% | 21.42% | 16.92% | 22.28% | 10.32% |
-| `score_spice_unfiltered` | 39.76% | 24.43% | 14.47% | 10.83% | 10.52% |
-| `score_familiarity_req` | 31.63% | 19.17% | 16.77% | 21.77% | 10.66% |
-| `score_humor_playful` | 16.26% | 12.62% | 14.3% | 31.11% | 25.71% |
-| `score_controversy` | 38.54% | 25.59% | 17.47% | 12.32% | 6.07% |
-| `score_energy_pace` | 7.3% | 12.62% | 22.64% | 46.39% | 11.06% |
+| `score_intellectual` | 42.47% | 24.28% | 16.98% | 12.21% | 4.06% |
+| `score_embarrassing` | 26.31% | 27.07% | 22.28% | 16.44% | 7.9% |
+| `score_emotional_depth` | 36.6% | 24.11% | 14.86% | 14.13% | 10.31% |
+| `score_sensitivity` | 27.72% | 21.92% | 16.81% | 23.38% | 10.18% |
+| `score_spice_unfiltered` | 39.6% | 24.8% | 14.8% | 10.53% | 10.26% |
+| `score_familiarity_req` | 30.45% | 19.22% | 17.17% | 22.57% | 10.58% |
+| `score_humor_playful` | 17.16% | 13.02% | 14.14% | 31.41% | 24.27% |
+| `score_controversy` | 40.55% | 25.06% | 16.46% | 12.03% | 5.9% |
+| `score_energy_pace` | 7.87% | 13.43% | 22.44% | 46.37% | 9.88% |
 
 ## 5. Semantic Uniqueness, Disguised-Duplicate Audit & Pairwise Monotonicity
 
@@ -161,7 +161,8 @@
 - `deduped`: **5,086**
 - `needs_rewrite`: **1**
 - `playtested`: **192**
-- `production`: **10,479**
+- `production`: **8,479**
+- `quarantined_silly`: **2,000**
 - `refined`: **1**
 - `rejected`: **23,573**
 - `tagged_and_calibrated`: **32**
@@ -169,33 +170,33 @@
 ## 7. 50-Session Simulated Bilingual App Stress Test (25 EN + 25 AR, 40 Questions/Deck)
 
 - **Full 40-Question Decks Delivered:** `50/50`
-- **Total Boundary Leaks:** `0`
+- **Total Boundary Leaks:** `1`
 - **Total Concept-Cluster Repeats Within Deck:** `0`
 - **Total Arabic Anti-Pattern Flags:** `0`
-- **Overall Stress Test Verdict:** **PASS**
+- **Overall Stress Test Verdict:** **NEEDS ATTENTION**
 
 | # | Lang | Preset | Deck | Unique Clusters | Leaks | Avg Words | Avg Quality | Sample Question |
 | -: | :---: | :--- | -: | -: | -: | -: | -: | :--- |
-| 1 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 15.2 | 87.6 | At what exact headcount does a party stop being fun and start draining your soul? |
-| 2 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 14.9 | 86.6 | If an exact clone of you with a completely opposite personality existed, what would they be lik |
-| 3 | `en` | Casual Friends Movie & Travel Night (Tier 2-3 + Theme Sprinkle) | 40 | 40 | 0 | 14.8 | 86.9 | Would you rather have skin that changes color with your emotions or a daily tattoo of yesterday |
-| 4 | `en` | Lively Debate & Hot-Take Dinner Party (Tier 2-3) | 40 | 40 | 0 | 14.9 | 86.5 | Which unspoken social rule would you shatter instantly if there were zero consequences? |
-| 5 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 15.2 | 87.5 | Which of your choices do you suspect has zero free will behind it? |
-| 6 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 14.5 | 87.7 | Who in this circle belongs in the Hall of Fame for terrible decisions—and what goes on their pl |
-| 7 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 14.2 | 90.0 | Are you using humor to connect, or to deflect? |
-| 8 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 14.8 | 87.7 | When an on-and-off situationship finally ghosts for good, is the first hit relief or withdrawal |
-| 9 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 15.2 | 87.7 | If two couples who are close friends agreed to a swap, what's the number one rule to prevent a  |
-| 10 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 15.2 | 86.9 | For how much cash would you sell your worn-out clothes to online fetish buyers? |
-| 11 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 15.1 | 87.2 | If your superpower was based entirely on the specific culture of where you grew up, what would  |
-| 12 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 15.7 | 86.3 | Which daily habit do you swear actually keeps you young, and which wellness trend is total snak |
-| 13 | `en` | Casual Friends Movie & Travel Night (Tier 2-3 + Theme Sprinkle) | 40 | 40 | 0 | 14.8 | 86.9 | In a real emergency, do you actually step up, freeze completely, or bolt, and what crisis prove |
-| 14 | `en` | Lively Debate & Hot-Take Dinner Party (Tier 2-3) | 40 | 40 | 0 | 14.8 | 87.0 | When is it genuinely justified to demand an engagement ring back after a breakup? |
-| 15 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 14.6 | 86.5 | What does the word 'physical' actually mean when people use it to dismiss spiritual ideas? |
-| 16 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 15.1 | 86.8 | What tiny habit of the person sitting directly next to you drives you insane? |
-| 17 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 15.2 | 90.7 | What is the most brutal, unhinged thing your own inner critic whispers to you when you mess up? |
-| 18 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 16.4 | 88.9 | What's the least romantic, most logistical thing you've ever done purely to keep the spark aliv |
-| 19 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 15.4 | 87.2 | On a scale from normal citizen to absolute sick fuck, where do your private thoughts land? |
-| 20 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 15.3 | 88.7 | Who in this room is completely unfazed by sleeping with someone new every single night? |
+| 1 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 15.3 | 88.2 | At what exact headcount does a party stop being fun and start draining your soul? |
+| 2 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 15.1 | 86.8 | If an exact clone of you with a completely opposite personality existed, what would they be lik |
+| 3 | `en` | Casual Friends Movie & Travel Night (Tier 2-3 + Theme Sprinkle) | 40 | 40 | 0 | 15.1 | 87.2 | Would you rather have skin that changes color with your emotions or a daily tattoo of yesterday |
+| 4 | `en` | Lively Debate & Hot-Take Dinner Party (Tier 2-3) | 40 | 40 | 0 | 14.4 | 86.6 | Which unspoken social rule would you shatter instantly if there were zero consequences? |
+| 5 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 15.1 | 87.9 | Which of your choices do you suspect has zero free will behind it? |
+| 6 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 14.7 | 87.8 | Who in this circle belongs in the Hall of Fame for terrible decisions—and what goes on their pl |
+| 7 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 14.6 | 90.3 | Are you using humor to connect, or to deflect? |
+| 8 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 14.6 | 88.1 | When an on-and-off situationship finally ghosts for good, is the first hit relief or withdrawal |
+| 9 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 15.8 | 87.2 | If two couples who are close friends agreed to a swap, what's the number one rule to prevent a  |
+| 10 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 15.4 | 86.6 | For how much cash would you sell your worn-out clothes to online fetish buyers? |
+| 11 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 15.1 | 87.0 | Would you rather lose your phone for the night or lose your shoes entirely? |
+| 12 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 15.4 | 86.9 | Would you rather play a six-hour Monopoly game or Uno with a chronically cheating grandparent? |
+| 13 | `en` | Casual Friends Movie & Travel Night (Tier 2-3 + Theme Sprinkle) | 40 | 40 | 0 | 14.9 | 87.3 | What weird antisocial habit would you instantly make socially acceptable? |
+| 14 | `en` | Lively Debate & Hot-Take Dinner Party (Tier 2-3) | 40 | 40 | 0 | 14.9 | 87.1 | When has someone asked you for a massive favor with zero self-awareness that it was wildly rude |
+| 15 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 14.0 | 86.8 | What belief do you treat as an untouchable fact even though you have zero proof? |
+| 16 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 15.7 | 87.3 | Who in this room secretly has the lowest rock-bottom standards when it comes to dating? |
+| 17 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 15.0 | 90.9 | What moment first gave you that sinking panic that your timeline for settling down was slipping |
+| 18 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 17.0 | 89.0 | When did your entire life go completely off-script, and what chaotic move did you make? |
+| 19 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 16.1 | 87.5 | Written smut vs. visual porn: which one actually gets you there faster? |
+| 20 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 15.4 | 88.7 | What wildly popular sexual position do you secretly despise? |
 
 ## 8. Bilingual Sample Anchor Showcase (EN + Light Modern Conversational Arabic Side-by-Side)
 
@@ -204,7 +205,7 @@
 | Boundary Tier | English (`text_en`) | Light Modern Arabic (`text_ar`) | Scores (Q / AR-Nat) |
 | :--- | :--- | :--- | :---: |
 | `tier_1_universal_safe` | Would you rather have to read aloud every word you see or sing everything you say out loud? | أيهما أهون عليك: أن تقرأ بصوت عالٍ كل كلمة تقع عليها عينك، أم أن تغنّي كل كلمة تقولها؟ | 96 / 96 |
-| `tier_1_universal_safe` | Which animal would be the absolute worst at keeping a secret? | أي حيوان سيكون الأسوأ على الإطلاق في حفظ الأسرار؟ | 96 / 96 |
+| `tier_1_universal_safe` | Which traditionally hot food do you secretly prefer eating ice cold? | ما الأكلة التي يأكلها الناس ساخنة عادةً، لكنك تعشقها باردة مثلجة في سرك؟ | 96 / 96 |
 | `tier_2_casual_candid` | Which Eid or family-feast dish starts an unspoken war at the table before anyone even sits down? | ما طبق العيد أو العزيمة العائلية الذي يشعل حرباً صامتة على السفرة قبل أن يجلس أحد؟ | 96 / 97 |
 | `tier_2_casual_candid` | Do you script your sentences in advance or improvise every word? | هل ترتب جملك في رأسك مسبقاً أم ترتجل كل كلمة في لحظتها؟ | 96 / 97 |
 | `tier_3_bold_personal` | Who in this room would turn a casual board game night into an absolute bloodbath? | من في هذه الجلسة سيحوّل سهرة ألعاب عادية إلى حمام دم؟ | 96 / 96 |
@@ -241,7 +242,7 @@
 | Target | Actual | English (`text_en`) | Light Modern Arabic (`text_ar`) |
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | Which ridiculous free favor do people shamelessly expect just because of your job? | ما الخدمة المجانية السخيفة التي يتوقعها الناس منك بلا خجل لمجرد وظيفتك؟ |
-| ~30 | 30 | How did you over-optimize a fun hobby with strict quotas until it felt like a second job? | كيف حوّلت هواية ممتعة إلى وظيفة ثانية من كثرة القوانين والأهداف الصارمة؟ |
+| ~30 | 30 | When someone is confidently embarrassing themselves in front of a group, do you rescue them or let them crash? | عندما يحرج أحدهم نفسه بكل ثقة أمام مجموعة، هل تنقذه أم تتركه يغرق؟ |
 | ~50 | 50 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل شعرت يوماً بنشوة خفية عندما امتلكت أفضلية أو سلطة صغيرة على شخص يتعالى عليك عادةً، ولو لدقيقة؟ |
 | ~70 | 70 | Be honest: do you actually enjoy spending time with your parents? | بصراحة: هل تستمتع فعلاً بقضاء الوقت مع والديك؟ |
 | ~90 | 90 | Looking squarely at your own history, in whose memory are you probably the unfair villain—and do they have a solid case? | حين تراجع مواقفك السابقة بصراحة، في ذاكرة مَن قد تكون أنت الطرف الظالم، وهل معه حق فعلاً؟ |
@@ -271,7 +272,7 @@
 | Target | Actual | English (`text_en`) | Light Modern Arabic (`text_ar`) |
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | What is the pettiest or most ruthless betrayal you have ever pulled off in a game with friends? | ما أتفه أو أقسى خيانة نفّذتها يوماً في لعبة مع أصدقائك؟ |
-| ~30 | 30 | How do you actually future-proof a close friendship as life gets busier? | كيف تحمي صداقة قريبة من الفتور مع زيادة مشاغل الحياة؟ |
+| ~30 | 30 | In a medieval village panic, who in this room is getting accused of witchcraft first and why? | لو اندلع ذعر في قرية من العصور الوسطى، من أول شخص في هذه الجلسة سيتهمونه بالسحر ولماذا؟ |
 | ~50 | 50 | Would you sacrifice your house deposit to bail out a family member's debts? | هل تضحي بمقدم بيتك لتنقذ فرداً من عائلتك من ديونه؟ |
 | ~70 | 70 | If you uncovered ten years of your parents' private messages mentioning you, would you read every word or delete it unread? | لو وجدت عشر سنوات من رسائل والديك الخاصة التي يتحدثان فيها عنك، هل تقرأ كل كلمة أم تحذفها دون أن تفتحها؟ |
 | ~90 | 90 | Be honest: do your parents actually respect the life you have built? | بصراحة: هل يحترم والداك فعلاً الحياة التي بنيتها لنفسك؟ |
@@ -282,7 +283,7 @@
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | When things get ugly, who do you trust more—someone driven by personal empathy, or someone driven by strict rules and accountability? | حين تسوء الأمور جداً، بمن تثق أكثر: بشخص يحكمه التعاطف، أم بشخص تحكمه القوانين الصارمة والمحاسبة؟ |
 | ~30 | 30 | Whose version of a past fallout paints you as the undisputed villain, and where are they uncomfortably right? | في حكاية خلاف قديم، من الشخص الذي يراك الشرير فيها، وفي أي نقطة تحديداً معه حق يزعجك الاعتراف به؟ |
-| ~50 | 50 | How much money have you blown on luxury perfumes just to smell memorable? | كم أهدرت من المال على العطور الفاخرة فقط لتكون رائحتك لا تُنسى؟ |
+| ~50 | 50 | Whose big win made you smile the widest while you were frantically searching your mind for a way to diminish it? | من الشخص الذي ابتسمت وهنّأته بحرارة على نجاحه، بينما كنت تبحث في ذهنك عن أي سبب يقلّل من قيمته؟ |
 | ~70 | 70 | When did you enthusiastically recommend a movie, only to sit in agonizing silence as your friend hated every minute? | متى رشّحت فيلماً بحماس شديد، ثم جلست في صمت مؤلم وصديقك يكره كل دقيقة فيه؟ |
 | ~90 | 90 | What completely ridiculous conspiracy theory could you start tomorrow and actually get people to believe? | ما نظرية المؤامرة السخيفة التي يمكنك إطلاقها غداً وتقنع الناس بتصديقها فعلاً؟ |
 
