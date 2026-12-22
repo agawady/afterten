@@ -20,6 +20,57 @@ import {
 } from "./roomSync.js";
 
 const PLAYER_NAME_STORAGE_KEY = "afterten_player_name_v1";
+const SEEN_IDS_STORAGE_KEY = "afterten_seen_ids_v1";
+const MAX_SEEN_IDS = 10000;
+
+function cryptoSeed() {
+  try {
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return buf[0] || 42;
+    }
+  } catch {}
+  return Math.floor(Math.random() * 0xffffffff) >>> 0;
+}
+
+function loadSeenIds() {
+  try {
+    const raw = localStorage.getItem(SEEN_IDS_STORAGE_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === "string").slice(-MAX_SEEN_IDS) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSeenIds(arr) {
+  try {
+    localStorage.setItem(SEEN_IDS_STORAGE_KEY, JSON.stringify(arr.slice(-MAX_SEEN_IDS)));
+  } catch {}
+}
+
+function markQuestionSeen(id) {
+  if (!id || state.seenIds.has(id)) return;
+  state.seenIds.add(id);
+  state.seenOrder.push(id);
+  if (state.seenOrder.length > MAX_SEEN_IDS) {
+    const drop = state.seenOrder.shift();
+    if (drop) state.seenIds.delete(drop);
+  }
+  persistSeenIds(state.seenOrder);
+}
+
+function clearSeenHistory() {
+  state.seenIds = new Set();
+  state.seenOrder = [];
+  try {
+    localStorage.removeItem(SEEN_IDS_STORAGE_KEY);
+  } catch {}
+}
+
+const initialSeenOrder = loadSeenIds();
 
 function getSavedPlayerName() {
   try {
@@ -44,6 +95,8 @@ const state = {
   engine: null,
   taxonomy: {},
   feedback: new FeedbackStore(),
+  seenOrder: initialSeenOrder,
+  seenIds: new Set(initialSeenOrder),
   createCfg: {
     roomName: "",
     hostName: getSavedPlayerName(),
@@ -55,7 +108,7 @@ const state = {
     categories: [],
     themes: [],
     sprinkleRatio: 0.25,
-    seed: Math.floor(Math.random() * 900000) + 1000,
+    seed: cryptoSeed(),
   },
   room: {
     active: false,
@@ -580,7 +633,7 @@ function launchHostRoom(cfgToUse) {
     sliders: [...cfgToUse.sliders],
     categories: [...(cfgToUse.categories || [])],
     themes: [...(cfgToUse.themes || [])],
-    seed: Math.floor(Math.random() * 900000) + 1000,
+    seed: cryptoSeed(),
   };
   openRoom({ code, cfg, myName: cfg.hostName, isHost: true });
 }
@@ -599,8 +652,10 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
 
   const deck = state.engine.buildDeck(normalizedCfg, {
     deckSize: 60,
+    excludeIds: isHost ? state.seenIds : new Set(),
     deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
   });
+  if (deck[0]?.id) markQuestionSeen(deck[0].id);
 
   state.room = {
     active: true,
@@ -711,11 +766,14 @@ function recalibrateLiveDeck() {
   const r = state.room;
   const currentCard = r.deck[r.cardIdx];
   const playedIds = new Set(r.deck.slice(0, r.cardIdx + 1).map((q) => q.id));
+  const excludeIds = new Set([...state.seenIds, ...playedIds]);
   const deprio = state.feedback.getDislikedOrSkippedSet();
-  for (const pid of playedIds) deprio.add(pid);
+
+  r.cfg = { ...r.cfg, seed: cryptoSeed() };
 
   const fresh = state.engine.buildDeck(r.cfg, {
     deckSize: 60,
+    excludeIds,
     deprioritizedIds: deprio,
   }).filter((q) => !playedIds.has(q.id));
 
@@ -798,6 +856,8 @@ function renderRoomView() {
   if (canControlRoom()) renderRoomSliders();
 
   const q = r.deck[r.cardIdx];
+  if (!q) return;
+  markQuestionSeen(q.id);
   const turnPlayer = r.players[r.activePlayerIdx] || r.ownerName;
   const cardMode = state.engine.resolveCardPlayStyle(q, r.cfg.playStyle);
 
@@ -920,8 +980,26 @@ function renderRoomView() {
 function advanceCard(delta = 1) {
   const r = state.room;
   if (!r.active || !r.deck.length || !canControlRoom()) return;
-  const next = Math.max(0, Math.min(r.deck.length - 1, r.cardIdx + delta));
+  let next = Math.max(0, r.cardIdx + delta);
+
+  // Endless fresh deck: auto-append 40 unseen cards when approaching the end of the deck
+  if (delta > 0 && next >= r.deck.length - 5 && state.engine) {
+    const existingIds = new Set(r.deck.map((q) => q.id));
+    const excludeIds = new Set([...state.seenIds, ...existingIds]);
+    const extraCfg = { ...r.cfg, seed: cryptoSeed() };
+    const extra = state.engine.buildDeck(extraCfg, {
+      deckSize: 40,
+      excludeIds,
+      deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
+    }).filter((q) => !existingIds.has(q.id));
+    if (extra.length > 0) {
+      r.deck.push(...extra);
+    }
+  }
+
+  next = Math.max(0, Math.min(r.deck.length - 1, next));
   r.cardIdx = next;
+  if (r.deck[r.cardIdx]?.id) markQuestionSeen(r.deck[r.cardIdx].id);
   if (delta > 0 && r.players.length > 1) {
     r.activePlayerIdx = (r.activePlayerIdx + 1) % r.players.length;
   }
@@ -1258,6 +1336,7 @@ function bindEvents() {
       return;
     }
     state.feedback.clear();
+    clearSeenHistory();
     state.clearConfirmPending = false;
     renderStaticI18n();
     renderFeedbackBadge();
