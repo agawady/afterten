@@ -78,14 +78,19 @@ for (let i = 0; i < 10; i++) {
 assert.equal(seenT45.size, t45Drawn);
 console.log(`PASS 3b: ${seenT45.size}/${t45Drawn} unique cards across 10 consecutive T4+T5 rooms (0 repeats!).`);
 
-// 4. Slider steering & Office Safe purity
+// 4. Slider steering & Office Safe purity (averaged over 5 seeds to eliminate single-seed noise)
 const deep = PRESETS.find((p) => p.id === "deep_midnight") || PRESETS.find((p) => p.sliders[2] >= 65);
-const chillDeck = engine.buildDeck({ ...chill, selectedTiers: [...chill.selectedTiers], sliders: [...chill.sliders], seed: 12345 }, { deckSize: 60 });
-const deepDeck = engine.buildDeck({ ...deep, selectedTiers: [...deep.selectedTiers], sliders: [...deep.sliders], seed: 12345 }, { deckSize: 60 });
 const avgDepth = (d) => d.reduce((s, q) => s + q.scores[2], 0) / d.length;
-const chillDepth = avgDepth(chillDeck);
-const deepDepth = avgDepth(deepDeck);
-console.log(`PASS 4a check: Emotional depth Chill=${chillDepth.toFixed(1)} vs Deep=${deepDepth.toFixed(1)}`);
+let chillSum = 0;
+let deepSum = 0;
+for (let s = 0; s < 5; s++) {
+  const seed = 12345 + s * 7919;
+  chillSum += avgDepth(engine.buildDeck({ ...chill, selectedTiers: [...chill.selectedTiers], sliders: [...chill.sliders], seed }, { deckSize: 60 }));
+  deepSum += avgDepth(engine.buildDeck({ ...deep, selectedTiers: [...deep.selectedTiers], sliders: [...deep.sliders], seed }, { deckSize: 60 }));
+}
+const chillDepth = chillSum / 5;
+const deepDepth = deepSum / 5;
+console.log(`PASS 4a check (5-seed avg): Emotional depth Chill=${chillDepth.toFixed(1)} vs Deep=${deepDepth.toFixed(1)}`);
 assert.ok(deepDepth > chillDepth + 15, "Deep preset should steer emotional depth noticeably higher than Chill Hangout");
 
 const officeDeck = engine.buildDeck({ selectedTiers: [1], relationship: "coworkers", sliders: [45, 10, 15, 10, 5, 10, 75, 25, 65], seed: 555 }, { deckSize: 60 });
