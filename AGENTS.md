@@ -5,40 +5,40 @@
 
 ---
 
-## 1. Current Verified Live State (as of Dec 23, 2026)
+## 1. Current Verified Live State (as of Dec 24, 2026)
 
 | Metric | Value |
 | :--- | :--- |
-| **Live Production Questions** | **`10,119`** (EN + Light Modern Arabic `الفصحى الخفيفة العصرية`, 100% bilingual parity) |
-| **Global Mean Quality Score** | **`88.44 / 100`** (recent Pro waves avg **`93.4–94.2`**) |
-| **Dynamic Player-Name Cards** | **`743`** (`vs2` matchup 3+, `spotlight2` 3+, `rank3` 4+) |
+| **Live Production Questions** | **`11,235`** (EN + Light Modern Arabic `الفصحى الخفيفة العصرية`, 100% bilingual parity) |
+| **Global Mean Quality Score** | **`89.01 / 100`** (latest `11k` Pro wave avg **`94.23 / 100`**, strict `>= 92` floor) |
+| **Dynamic Player-Name Cards** | **`1,053`** (`vs2` matchup 3+, `spotlight2` 3+, `rank3` 4+) |
 | **Quarantined Silly/Off-Vibe Cards** | **`2,000`** isolated safely in local `data/quarantined_silly_questions.sqlite` (NOT live) |
-| **Unique Root Domains** | **`266`** |
-| **Web Bundle (`docs/data/questions.min.json`)** | `7,387,696` bytes (`?v=10119-10k`, `Cache-Control: no-cache`) |
+| **Unique Root Domains** | **`267`** |
+| **Web Bundle (`docs/data/questions.min.json`)** | `8,582,612` bytes (`?v=11235-11k`, `Cache-Control: no-cache`) |
 | **Invariants** | `json_leaks = 0`, `none_leaks = 0`, `esc_quote_leaks = 0`, `broken_placeholders = 0`, `cliche_leaks = 0`, `arabic_antipattern_leaks = 0` |
-| **Latest Git Commit** | `356a55b` on `agawady/afterten` (`main`) before this docs update |
+| **Latest Git Milestone** | `wave_11k_elite_creative` on `agawady/afterten` (`main`) |
 
 ### Live Breakdown by Boundary Tier
 | Tier | Slug | Count |
 | :--- | :--- | ---: |
-| **T1 · Safe for Anyone** | `tier_1_universal_safe` | **`1,241`** |
-| **T2 · Casual & Candid** | `tier_2_casual_candid` | **`3,453`** |
-| **T3 · Bold & Personal** | `tier_3_bold_personal` | **`2,826`** |
-| **T4 · Spicy & Deep** | `tier_4_spicy_deep` | **`1,257`** |
-| **T5 · No Limits (18+)** | `tier_5_no_limits` | **`1,342`** *(diverse: adult + dark wit, moral dilemmas, money/power, ego, taboos, mortality)* |
+| **T1 · Safe for Anyone** | `tier_1_universal_safe` | **`1,417`** |
+| **T2 · Casual & Candid** | `tier_2_casual_candid` | **`3,686`** |
+| **T3 · Bold & Personal** | `tier_3_bold_personal` | **`3,097`** |
+| **T4 · Spicy & Deep** | `tier_4_spicy_deep` | **`1,471`** |
+| **T5 · No Limits (18+)** | `tier_5_no_limits` | **`1,564`** *(diverse: adult + dark wit, moral dilemmas, money/power, ego, taboos, mortality)* |
 
 ### Live Breakdown by Primary Category
-- `familiarity`: **`2,499`**
-- `playful_debate`: **`1,921`**
-- `deep_bond`: **`1,771`**
-- `spicy_unfiltered`: **`1,480`**
-- `intellectual`: **`954`**
-- `group_dynamic`: **`891`**
-- `icebreaker`: **`603`**
+- `familiarity`: **`2,654`**
+- `playful_debate`: **`2,015`**
+- `deep_bond`: **`1,952`**
+- `spicy_unfiltered`: **`1,630`**
+- `group_dynamic`: **`1,201`**
+- `intellectual`: **`1,135`**
+- `icebreaker`: **`648`**
 
 ### Live Breakdown by Theme Flavor (`is_theme_sprinkle`)
-- `universal`: `7,480`
-- `work_ambition`: `406` | `psychology`: `319` | `money_lifestyle`: `298` | `pop_culture`: `239` | `food`: `222` | `movies_tv`: `213` | `tech_ai`: `186` | `travel`: `185` | `music`: `177` | `books_ideas`: `158` | `sports`: `157` | `gaming`: `137`
+- `universal`: `8,266`
+- `work_ambition`: `432` | `psychology`: `354` | `money_lifestyle`: `349` | `food`: `242` | `movies_tv`: `241` | `pop_culture`: `239` | `travel`: `227` | `tech_ai`: `206` | `books_ideas`: `202` | `music`: `195` | `sports`: `170` | `gaming`: `170` *(all 12 themes now `>= 170`!)*
 
 ### Live Create-Room Preset Match Counts (Verified in Browser)
 - Default `Chill Hangout` (`T1+T2+T3`, `Everyone Answers`): **`7,002 questions ready`**
@@ -114,6 +114,7 @@
 8. **Dynamic Player-Name Cards (`489` launched):** Converted `307` existing pointing cards + generated/vetted `182` brand-new (`avg_q = 94.15`) across T1–T5 (`vs2`, `spotlight2`, `rank3`). Added `dynamic_mode`/`dynamic_text_en`/`dynamic_text_ar` columns to SQLite + auto-gating at 3+/4+ players + Firestore `activeCardNames` sync + XSS-safe pill rendering → `8,661`.
 9. **Elite Top-Up to 9,000 (`+344`):** Two strict `>= 91/100` `Pro` rounds (`704` raw → `183` rejected = `34.3%`) with **dual-corpus ONNX dedupe** (vs live + quarantined) → `9,005` (`avg_q = 87.82`, `543` dynamic).
 10. **Elite Milestone to 10,000+ (`+1,114`):** `48` micro-themed `Pro` batches (`1,920` raw) → dual-corpus ONNX dedupe (`1,547`) → `31` `Pro` Editors (`376` rejected = `24.3%`!) → re-dedupe (`+1,114`, `new_avg_q = 93.43`) → **`10,119` live (`avg_q = 88.44`, `743` dynamic, all 5 tiers > `1,240`)**!
+11. **Elite Creative Wave to 11,235 (`+1,116`, strict `>= 92/100`):** `50` micro-themed `Pro` batches (`2,000` raw: `1,520` std + `480` dyn, incl. 1 classy adult-bold batch `t5_dyn_adult_bold`) → dual-corpus ONNX dedupe (`1,640`: blocked `283` live + `12` quarantined + `17` intra) → `33` `Pro` Editors (`27` APPROVE, `1,146` POLISH, **`467` REJECT = `28.5%`**) → second-pass dedupe (`+1,116`: `806` std + `310` dyn, `new_avg_q = 94.23`) → **`11,235` live (`avg_q = 89.01`, `1,053` dynamic, all 5 tiers `>= 1,417`, all 12 themes `>= 170`)**!
 
 ---
 

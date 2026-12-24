@@ -1,6 +1,6 @@
 # AfterTen · بعد العاشرة — Bilingual Hangout Question Database & Web App
 
-A **$0-cost, Firebase + GitHub Pages-ready bilingual (English + Light Modern Arabic) social hangout game** backed by **10,119 curated, anti-silly-verified questions** (including **743 dynamic player-name matchup cards**), **9 continuous mood sliders**, **5 strict comfort/boundary tiers**, **12 interest theme sprinkles**, **zero-repeat weighted randomization**, **real-time Firestore room sync**, and **cloud + local player feedback recording** (`👍` / `👎` / `Skip`).
+A **$0-cost, Firebase + GitHub Pages-ready bilingual (English + Light Modern Arabic) social hangout game** backed by **11,235 curated, anti-silly-verified questions** (including **1,053 dynamic player-name matchup cards**), **9 continuous mood sliders**, **5 strict comfort/boundary tiers**, **12 interest theme sprinkles**, **zero-repeat weighted randomization**, **real-time Firestore room sync**, and **cloud + local player feedback recording** (`👍` / `👎` / `Skip`).
 
 > **For AI Agents / New Contexts:** Read [`AGENTS.md`](AGENTS.md) and [`QUESTION_GENERATION_AND_QUALITY_GUIDE.md`](QUESTION_GENERATION_AND_QUALITY_GUIDE.md) first for the complete context, generation pipeline, quality gates, Arabic style rules, and deployment workflow.
 
@@ -13,8 +13,8 @@ Live Web App URLs:
 
 ## Features
 
-- **10,119 Curated Bilingual Questions (`docs/data/questions.min.json`):** Every card includes crisp spoken English, effortless Light Modern Arabic (`الفصحى الخفيفة العصرية`), plus bilingual **Follow-Up** prompts and **Twist** variants — mean quality score **`88.44/100`** (`0` cliché / Arabic calque / JSON / placeholder leaks).
-- **743 Dynamic Player-Name Cards (`vs2`, `spotlight2`, `rank3`):** Automatically activate when **3+ players** join a room (`4+` for `rank3`), inserting real player names highlighted in both English & Arabic and synced live across every phone (`< 3` players: automatically hidden). Toggleable inside room setup & the Players drawer.
+- **11,235 Curated Bilingual Questions (`docs/data/questions.min.json`):** Every card includes crisp spoken English, effortless Light Modern Arabic (`الفصحى الخفيفة العصرية`), plus bilingual **Follow-Up** prompts and **Twist** variants — mean quality score **`89.01/100`** (`0` cliché / Arabic calque / JSON / placeholder leaks).
+- **1,053 Dynamic Player-Name Cards (`vs2`, `spotlight2`, `rank3`):** Automatically activate when **3+ players** join a room (`4+` for `rank3`), inserting real player names highlighted in both English & Arabic and synced live across every phone (`< 3` players: automatically hidden). Toggleable inside room setup & the Players drawer.
 - **Zero-Repeat Randomization (`docs/js/deckEngine.js`):** Efraimidis-Spirakis weighted sampling without replacement + strict `unseen → seen → disliked` priority buckets + persistent `localStorage` seen-history (`afterten_seen_ids_v1`) + 32-bit `cryptoSeed()` + endless deck extension (`1.48%` cross-room overlap even without history).
 - **Simple 3-Step Room Flow:**
   1. **Create Room:** Enter your name, pick one of **8 Mood Presets** (or fine-tune **9 Mood Sliders `0–100`**), mix any **Comfort Tiers (`T1`–`T5`)**, and pick play style (`Everyone Answers` default, `Hot Seat`, `Smart Mix`).
@@ -25,10 +25,11 @@ Live Web App URLs:
 
 ---
 
-## Live Counts (`10,119` Production Questions)
+## Live Counts (`11,235` Production Questions)
 
-- **By Tier:** `T1: 1,241` · `T2: 3,453` · `T3: 2,826` · `T4: 1,257` · `T5: 1,342`
-- **By Category:** `familiarity: 2,499` · `playful_debate: 1,921` · `deep_bond: 1,771` · `spicy_unfiltered: 1,480` · `intellectual: 954` · `group_dynamic: 891` · `icebreaker: 603`
+- **By Tier:** `T1: 1,417` · `T2: 3,686` · `T3: 3,097` · `T4: 1,471` · `T5: 1,564`
+- **By Category:** `familiarity: 2,654` · `playful_debate: 2,015` · `deep_bond: 1,952` · `spicy_unfiltered: 1,630` · `group_dynamic: 1,201` · `intellectual: 1,135` · `icebreaker: 648`
+- **By Theme (`all 12 >= 170`):** `universal: 8,266` · `work_ambition: 432` · `psychology: 354` · `money_lifestyle: 349` · `food: 242` · `movies_tv: 241` · `pop_culture: 239` · `travel: 227` · `tech_ai: 206` · `books_ideas: 202` · `music: 195` · `sports: 170` · `gaming: 170`
 - **Quarantined Side DB (local only, not live):** `2,000` silly/cringe/Reddit-only/HR-boring cards isolated in `data/quarantined_silly_questions.sqlite`.
 
 ---
