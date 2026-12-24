@@ -210,7 +210,7 @@ const roomSync = createRoomSync({
         if (
           canControlRoom() &&
           state.room.cfg?.playerNamesMode !== false &&
-          ((prevCount < 3 && players.length >= 3) || (prevCount < 4 && players.length >= 4))
+          ((prevCount < 2 && players.length >= 2) || (prevCount < 3 && players.length >= 3) || (prevCount < 4 && players.length >= 4))
         ) {
           recalibrateLiveDeck();
         }
@@ -784,7 +784,7 @@ function renderRoomPlayers() {
     if (pnHint) {
       pnHint.textContent = !pnEnabled
         ? t("playerNamesHintOff")
-        : r.players.length >= 3
+        : r.players.length >= 2
           ? t("playerNamesHintActive")
           : t("playerNamesHintWaiting");
     }
@@ -952,7 +952,14 @@ function renderRoomView() {
 
   if (tierMeta) addTag(state.lang === "ar" ? tierMeta.ar : tierMeta.en, "meta-tag tier");
   if (q.dynamic_mode && activeDynNames.length > 0) {
-    const dKey = q.dynamic_mode === "rank3" ? "dynBadgeRank3" : q.dynamic_mode === "spotlight2" ? "dynBadgeSpotlight2" : "dynBadgeVs2";
+    const dKey =
+      q.dynamic_mode === "predict1"
+        ? "dynBadgePredict1"
+        : q.dynamic_mode === "rank3"
+          ? "dynBadgeRank3"
+          : q.dynamic_mode === "spotlight2"
+            ? "dynBadgeSpotlight2"
+            : "dynBadgeVs2";
     addTag(t(dKey), "meta-tag dyn");
   }
   if (catMeta) addTag(`${catMeta.icon} ${state.lang === "ar" ? catMeta.ar : catMeta.en}`);
@@ -1406,7 +1413,7 @@ function bindEvents() {
     if (
       canControlRoom() &&
       state.room.cfg?.playerNamesMode !== false &&
-      ((prevCount < 3 && state.room.players.length >= 3) || (prevCount < 4 && state.room.players.length >= 4))
+      ((prevCount < 2 && state.room.players.length >= 2) || (prevCount < 3 && state.room.players.length >= 3) || (prevCount < 4 && state.room.players.length >= 4))
     ) {
       recalibrateLiveDeck();
     } else if (state.room.isHost && !roomSync.isCloud) {
@@ -1495,8 +1502,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=11235-11k"),
-      fetch("data/taxonomy.json?v=11235-11k"),
+      fetch("data/questions.min.json?v=12705-13k"),
+      fetch("data/taxonomy.json?v=12705-13k"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();

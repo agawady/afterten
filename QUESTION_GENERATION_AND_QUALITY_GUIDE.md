@@ -57,8 +57,8 @@ Single source of truth for schema: [`src/question_engine/db.py`](src/question_en
   - `follow_up_en` & `follow_up_ar` (MUST push deeper or flip the lens — never rephrase the main card!)
   - `twist_variant_en` & `twist_variant_ar` (playable game-night modifier)
 - **Dynamic Player-Name Extension:**
-  - `dynamic_mode`: `""` | `"vs2"` | `"spotlight2"` | `"rank3"`
-  - `dynamic_text_en` & `dynamic_text_ar` (see Section 6)
+  - `dynamic_mode`: `""` | `"predict1"` | `"vs2"` | `"spotlight2"` | `"rank3"`
+  - `dynamic_text_en` & `dynamic_text_ar` (see Section 7)
 - **Structural Enums:**
   - `primary_category`: `icebreaker`, `familiarity`, `playful_debate`, `intellectual`, `deep_bond`, `spicy_unfiltered`, `group_dynamic` *(NEVER `icebreaker` on T4/T5)*
   - `boundary_tier`: `tier_1_universal_safe`, `tier_2_casual_candid`, `tier_3_bold_personal`, `tier_4_spicy_deep`, `tier_5_no_limits`
@@ -158,12 +158,13 @@ Arabic MUST sound like **real educated friends talking aloud across Cairo, Riyad
 
 ---
 
-## 7. Dynamic Player-Name Card Specification (`vs2`, `spotlight2`, `rank3`)
+## 7. Dynamic Player-Name Card Specification (`predict1`, `vs2`, `spotlight2`, `rank3`)
 
-When `playerNamesMode` is ON (default ON) and the room has enough players, `deckEngine.js` automatically mixes ~22% dynamic cards into the deck (spaced apart — never back-to-back!).
+When `playerNamesMode` is ON (default ON) and the room has enough players, `deckEngine.js` automatically mixes ~20% dynamic cards at **2 players** (`predict1` only) and ~25% at **3+ players** (spaced apart — never back-to-back!). Turning `playerNamesMode` OFF hides ALL dynamic cards across every category.
 
 | `dynamic_mode` | Min Players | Required Placeholders (EXACT lowercase) | Arabic Typography |
 | :--- | :---: | :--- | :--- |
+| `predict1` | **2** | `{p1}` ONLY in BOTH EN & AR (**NO `{p2}`, NO `{p3}`**) | Keep gender-neutral so any name (`حسن`, `سارة`) fits |
 | `vs2` | **3** | `{p1}` and `{p2}` in BOTH EN & AR (NO `{p3}`) | Write `و{p2}` with NO space after `و` |
 | `spotlight2` | **3** | `{p1}` and `{p2}` in BOTH EN & AR (NO `{p3}`) | Keep gender-neutral so any name fits |
 | `rank3` | **4** | `{p1}`, `{p2}`, `{p3}` in BOTH EN & AR | Write `و{p2} و{p3}` with NO space after `و` |

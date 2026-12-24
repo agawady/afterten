@@ -46,12 +46,14 @@ export function pickCardPlayerNames(players, seed, cardId, count, rotationIdx = 
 export function dynamicRequiredCount(mode) {
   if (mode === "rank3") return 3;
   if (mode === "vs2" || mode === "spotlight2") return 2;
+  if (mode === "predict1") return 1;
   return 0;
 }
 
 export function dynamicMinPlayers(mode) {
   if (mode === "rank3") return 4;
   if (mode === "vs2" || mode === "spotlight2") return 3;
+  if (mode === "predict1") return 2;
   return 1;
 }
 
@@ -106,6 +108,8 @@ export class DeckEngine {
   _isPointingOnly(q, cats, cfg = {}, playerCount = 1) {
     // Allow dynamic player-name cards whenever enabled & enough players are present
     if (this._isEligibleDynamic(q, cfg, playerCount)) return false;
+    // Turning playerNamesMode OFF always hides all dynamic player-name cards (even inside group_dynamic)
+    if (q.dynamic_mode && cfg.playerNamesMode === false) return true;
     // Otherwise omit point_at_someone prompts unless group_dynamic is explicitly chosen
     if (q.dynamic_mode && playerCount < q.min_players) return true;
     if (cats.has("group_dynamic")) return false;
@@ -154,7 +158,7 @@ export class DeckEngine {
     const targetSliders = cfg.sliders || [45, 45, 35, 30, 30, 42, 74, 48, 70];
     const sprinkleRatio = Math.max(0, Math.min(0.6, cfg.sprinkleRatio ?? 0.25));
     const rng = mulberry32(Number(cfg.seed || 42));
-    const dynActive = cfg.playerNamesMode !== false && playerCount >= 3;
+    const dynActive = cfg.playerNamesMode !== false && playerCount >= 2;
 
     // Three strict priority buckets (never repeat seen/disliked while fresh unseen cards exist):
     // 0: Fresh unseen (not in excludeIds, not in deprioritizedIds)
@@ -208,7 +212,7 @@ export class DeckEngine {
     }
 
     const effectiveRatio = themes.size > 0 ? Math.max(sprinkleRatio, 0.45) : sprinkleRatio;
-    const targetDyn = dynActive ? Math.round(deckSize * 0.22) : 0;
+    const targetDyn = dynActive ? Math.round(deckSize * (playerCount >= 3 ? 0.25 : 0.20)) : 0;
     const remainingAfterDyn = deckSize - targetDyn;
     const targetThemed = Math.round(remainingAfterDyn * effectiveRatio);
     const targetUni = remainingAfterDyn - targetThemed;
