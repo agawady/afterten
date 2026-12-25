@@ -319,8 +319,10 @@ function applyHostSnapshot(p) {
   renderRoomView();
 }
 
-function getCardKey(q, cardIdx) {
-  return q ? `${cardIdx}_${q.id}` : "";
+function getCardKey(q) {
+  // Always key Firestore choiceVotes strictly by question ID (never local deck index)
+  // so host & guests share the exact same vote bucket regardless of local deck ordering!
+  return q && q.id ? String(q.id) : "";
 }
 
 function prepareCardPresentation(q, cardIdx) {
