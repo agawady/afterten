@@ -15,7 +15,7 @@ import {
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=12705-ux2";
+} from "./deckEngine.js?v=12705-ux3";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -28,6 +28,7 @@ import {
 const PLAYER_NAME_STORAGE_KEY = "afterten_player_name_v1";
 const SEEN_IDS_STORAGE_KEY = "afterten_seen_ids_v1";
 const ACTIVE_ROOM_STORAGE_KEY = "afterten_active_room_v1";
+const TAB_ROOM_STORAGE_KEY = "afterten_tab_room_v1";
 const LANG_STORAGE_KEY = "afterten_lang_v1";
 const ACTIVE_ROOM_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const MAX_SEEN_IDS = 10000;
@@ -47,7 +48,23 @@ function saveLang(lang) {
   } catch {}
 }
 
+function loadTabSession() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(TAB_ROOM_STORAGE_KEY) || "null");
+    if (!raw || !raw.code || !raw.savedAt) return null;
+    if (Date.now() - Number(raw.savedAt) > ACTIVE_ROOM_TTL_MS) {
+      sessionStorage.removeItem(TAB_ROOM_STORAGE_KEY);
+      return null;
+    }
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
 function loadActiveSession() {
+  const tab = loadTabSession();
+  if (tab) return tab;
   try {
     const raw = JSON.parse(localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY) || "null");
     if (!raw || !raw.code || !raw.savedAt) return null;
@@ -80,13 +97,32 @@ function saveActiveSession() {
       deckIds: r.deck.slice(0, 80).map((q) => q.id),
       savedAt: Date.now(),
     };
-    localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(snap));
+    // Per-tab identity (isolated across tabs, survives hard refresh!)
+    sessionStorage.setItem(TAB_ROOM_STORAGE_KEY, JSON.stringify(snap));
+    // Home Resume Banner / closed-tab recovery: never let a Guest tab clobber an Owner session for the same room!
+    let existing = null;
+    try {
+      existing = JSON.parse(localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY) || "null");
+    } catch {}
+    const protectOwner = existing && existing.code === snap.code && existing.isHost && !snap.isHost;
+    if (!protectOwner) {
+      localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(snap));
+    }
   } catch {}
 }
 
 function clearActiveSession(cleanUrl = true) {
+  let tab = null;
   try {
-    localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+    tab = JSON.parse(sessionStorage.getItem(TAB_ROOM_STORAGE_KEY) || "null");
+    sessionStorage.removeItem(TAB_ROOM_STORAGE_KEY);
+  } catch {}
+  try {
+    const existing = JSON.parse(localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY) || "null");
+    const protectOwner = tab && !tab.isHost && existing && existing.isHost && existing.code === tab.code;
+    if (!protectOwner) {
+      localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+    }
   } catch {}
   if (cleanUrl) {
     try {
@@ -2068,8 +2104,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=12705-ux2"),
-      fetch("data/taxonomy.json?v=12705-ux2"),
+      fetch("data/questions.min.json?v=12705-ux3"),
+      fetch("data/taxonomy.json?v=12705-ux3"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();
