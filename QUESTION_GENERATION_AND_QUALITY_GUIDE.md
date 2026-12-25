@@ -56,9 +56,11 @@ Single source of truth for schema: [`src/question_engine/db.py`](src/question_en
   - `text_en` (MUST end with `?`, concise 10–26 words) & `text_ar`
   - `follow_up_en` & `follow_up_ar` (MUST push deeper or flip the lens — never rephrase the main card!)
   - `twist_variant_en` & `twist_variant_ar` (playable game-night modifier)
-- **Dynamic Player-Name Extension:**
+- **Unified Multi-Mode Player-Name & Secret-Vote Extension (single row, zero duplicates!):**
   - `dynamic_mode`: `""` | `"predict1"` | `"vs2"` | `"spotlight2"` | `"rank3"`
   - `dynamic_text_en` & `dynamic_text_ar` (see Section 7)
+  - `choice_prompt_en` & `choice_prompt_ar` (`{p1}`-only interactive **Guess My Choice** prompt)
+  - `choice_options_en` & `choice_options_ar` (JSON array of `2–4` matched, mutually exclusive, punchy options — zero filler, zero placeholders inside options!)
 - **Structural Enums:**
   - `primary_category`: `icebreaker`, `familiarity`, `playful_debate`, `intellectual`, `deep_bond`, `spicy_unfiltered`, `group_dynamic` *(NEVER `icebreaker` on T4/T5)*
   - `boundary_tier`: `tier_1_universal_safe`, `tier_2_casual_candid`, `tier_3_bold_personal`, `tier_4_spicy_deep`, `tier_5_no_limits`
@@ -168,6 +170,9 @@ When `playerNamesMode` is ON (default ON) and the room has enough players, `deck
 | `vs2` | **3** | `{p1}` and `{p2}` in BOTH EN & AR (NO `{p3}`) | Write `و{p2}` with NO space after `و` |
 | `spotlight2` | **3** | `{p1}` and `{p2}` in BOTH EN & AR (NO `{p3}`) | Keep gender-neutral so any name fits |
 | `rank3` | **4** | `{p1}`, `{p2}`, `{p3}` in BOTH EN & AR | Write `و{p2} و{p3}` with NO space after `و` |
+| `choice_predict` *(unified column set)* | **2** | `{p1}` ONLY in `choice_prompt_en/ar`; `2–4` matched options in `choice_options_en/ar` with ZERO placeholders & ZERO lazy filler | Keep gender-neutral; secret-voted via Firestore `rooms/{code}/choiceVotes` with simultaneous auto-reveal |
+
+- **Weighted Runtime Mode Selection (`resolveCardRenderMode()`):** On triple-mode cards (`choice_predict` + `dynamic` + `standard`), `deckEngine.js` weights `choice_predict` at **`72%`**, `dynamic` at **`22%`**, and `standard` at **`6%`** so interactive cards stay lively and visible without duplicating database rows!
 
 - **Standalone Fallbacks Required:** `text_en`, `text_ar`, `follow_up_en/ar`, and `twist_variant_en/ar` MUST contain **ZERO** `{p1}`/`{p2}`/`{p3}` placeholders.
 - **UI Safety:** Always render player names via `document.createTextNode` + `<span class="player-name-pill">` (NEVER `innerHTML`).

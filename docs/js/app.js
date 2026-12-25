@@ -14,8 +14,10 @@ import {
   DeckEngine,
   dynamicRequiredCount,
   pickCardPlayerNames,
+  resolveCardRenderMode,
 } from "./deckEngine.js";
 import { FeedbackStore } from "./feedbackStore.js";
+import { normalizePlayerKey } from "./firebaseClient.js";
 import {
   buildInviteURL,
   createRoomSync,
@@ -126,7 +128,13 @@ const state = {
     deck: [],
     cardIdx: 0,
     players: [],
+    playerMeta: [],
     activePlayerIdx: 0,
+    activeCardNames: [],
+    activeRenderMode: "standard",
+    choiceRevealedCardKey: "",
+    choiceVotesByCard: {},
+    localVotingAs: "",
     myName: "",
     syncMode: "local",
     peerCount: 0,
@@ -201,10 +209,13 @@ const roomSync = createRoomSync({
     }
     return { ok: true };
   },
-  onPlayersChange(players) {
+  onPlayersChange(players, metaList = null) {
     if (Array.isArray(players) && players.length) {
       const prevCount = state.room.players.length;
       state.room.players = players;
+      if (Array.isArray(metaList)) {
+        state.room.playerMeta = metaList;
+      }
       if (state.view === "room") {
         renderRoomPlayers();
         if (
@@ -213,8 +224,16 @@ const roomSync = createRoomSync({
           ((prevCount < 2 && players.length >= 2) || (prevCount < 3 && players.length >= 3) || (prevCount < 4 && players.length >= 4))
         ) {
           recalibrateLiveDeck();
+        } else {
+          renderRoomView();
         }
       }
+    }
+  },
+  onChoiceVotesChange(votesByCard) {
+    state.room.choiceVotesByCard = votesByCard || {};
+    if (state.view === "room" && state.room.activeRenderMode === "choice_predict") {
+      renderRoomView();
     }
   },
   onStatusChange(mode, peerCount) {
@@ -264,7 +283,14 @@ function applyHostSnapshot(p) {
     }
   }
   if (Array.isArray(p.players)) r.players = p.players;
+  if (Array.isArray(p.playerMeta)) r.playerMeta = p.playerMeta;
   if (Array.isArray(p.activeCardNames)) r.activeCardNames = p.activeCardNames;
+  if (typeof p.activeRenderMode === "string" && p.activeRenderMode) {
+    r.activeRenderMode = p.activeRenderMode;
+  }
+  if (typeof p.choiceRevealedCardKey === "string") {
+    r.choiceRevealedCardKey = p.choiceRevealedCardKey;
+  }
   if (p.hostName) r.ownerName = p.hostName;
   if (typeof p.activePlayerIdx === "number") r.activePlayerIdx = p.activePlayerIdx;
 
@@ -293,6 +319,32 @@ function applyHostSnapshot(p) {
   renderRoomView();
 }
 
+function getCardKey(q, cardIdx) {
+  return q ? `${cardIdx}_${q.id}` : "";
+}
+
+function prepareCardPresentation(q, cardIdx) {
+  const r = state.room;
+  if (!q) {
+    r.activeRenderMode = "standard";
+    r.activeCardNames = [];
+    r.choiceRevealedCardKey = "";
+    return;
+  }
+  const mode = resolveCardRenderMode(q, r.cfg, r.players.length, r.cfg?.seed || 42, cardIdx);
+  r.activeRenderMode = mode;
+  if (mode === "choice_predict") {
+    r.activeCardNames = pickCardPlayerNames(r.players, r.cfg?.seed || 42, q.id, 1, cardIdx);
+  } else if (mode === "dynamic") {
+    const reqN = dynamicRequiredCount(q.dynamic_mode);
+    r.activeCardNames = reqN > 0 ? pickCardPlayerNames(r.players, r.cfg?.seed || 42, q.id, reqN, cardIdx) : [];
+  } else {
+    r.activeCardNames = [];
+  }
+  r.choiceRevealedCardKey = "";
+  r.localVotingAs = r.myName;
+}
+
 function getRoomSnapshot() {
   const r = state.room;
   const current = r.deck[r.cardIdx];
@@ -301,6 +353,8 @@ function getRoomSnapshot() {
     hostName: r.ownerName,
     currentCardId: current ? current.id : null,
     activeCardNames: Array.isArray(r.activeCardNames) ? r.activeCardNames : [],
+    activeRenderMode: r.activeRenderMode || "standard",
+    choiceRevealedCardKey: r.choiceRevealedCardKey || "",
     cardIdx: r.cardIdx,
     deckLength: r.deck.length,
     players: r.players,
@@ -700,8 +754,15 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
     players: isHost
       ? [myName]
       : (initialPayload?.players || [normalizedCfg.hostName || "Owner", myName].filter((v, i, a) => v && a.indexOf(v) === i)),
+    playerMeta: isHost
+      ? [{ name: myName, nameKey: normalizePlayerKey(myName), isOwner: true, isLocal: false }]
+      : (Array.isArray(initialPayload?.playerMeta) ? initialPayload.playerMeta : []),
     activePlayerIdx: initialPayload?.activePlayerIdx || 0,
     activeCardNames: Array.isArray(initialPayload?.activeCardNames) ? initialPayload.activeCardNames : [],
+    activeRenderMode: initialPayload?.activeRenderMode || "standard",
+    choiceRevealedCardKey: initialPayload?.choiceRevealedCardKey || "",
+    choiceVotesByCard: {},
+    localVotingAs: myName,
     myName,
     syncMode,
     peerCount: syncMode === "guest_live" ? 1 : 0,
@@ -920,13 +981,29 @@ function renderRoomView() {
 
   $("cardCounterText").textContent = `${r.cardIdx + 1} ${t("cardOf")} ${r.deck.length}`;
 
-  // Resolve dynamic player names safely (Host authoritative, Guests receive via activeCardNames)
+  // Resolve authoritative presentation mode ("standard" | "dynamic" | "choice_predict")
+  const hasChoiceCap = Boolean(q.has_choice_predict && r.cfg?.playerNamesMode !== false && r.players.length >= 2);
   const reqNames = dynamicRequiredCount(q.dynamic_mode);
+  const hasDynCap = Boolean(reqNames > 0 && r.cfg?.playerNamesMode !== false && r.players.length >= q.min_players);
+
+  let renderMode = r.activeRenderMode || "standard";
+  if (renderMode === "choice_predict" && !hasChoiceCap) renderMode = hasDynCap ? "dynamic" : "standard";
+  if (renderMode === "dynamic" && !hasDynCap) renderMode = hasChoiceCap ? "choice_predict" : "standard";
+  if (canControlRoom() && renderMode === "standard" && (hasChoiceCap || hasDynCap)) {
+    renderMode = resolveCardRenderMode(q, r.cfg, r.players.length, r.cfg?.seed || 42, r.cardIdx);
+  }
+  r.activeRenderMode = renderMode;
+
   let activeDynNames = [];
-  if (reqNames > 0 && r.cfg?.playerNamesMode !== false && r.players.length >= q.min_players) {
-    if (Array.isArray(r.activeCardNames) && r.activeCardNames.length === reqNames && !canControlRoom()) {
+  if (renderMode === "choice_predict") {
+    if (Array.isArray(r.activeCardNames) && r.activeCardNames.length === 1 && (!canControlRoom() || r.players.includes(r.activeCardNames[0]))) {
       activeDynNames = r.activeCardNames;
-    } else if (Array.isArray(r.activeCardNames) && r.activeCardNames.length === reqNames && r.activeCardNames.every((n) => r.players.includes(n))) {
+    } else {
+      activeDynNames = pickCardPlayerNames(r.players, r.cfg?.seed || 42, q.id, 1, r.cardIdx);
+      r.activeCardNames = activeDynNames;
+    }
+  } else if (renderMode === "dynamic" && hasDynCap) {
+    if (Array.isArray(r.activeCardNames) && r.activeCardNames.length === reqNames && (!canControlRoom() || r.activeCardNames.every((n) => r.players.includes(n)))) {
       activeDynNames = r.activeCardNames;
     } else {
       activeDynNames = pickCardPlayerNames(r.players, r.cfg?.seed || 42, q.id, reqNames, r.cardIdx);
@@ -951,7 +1028,9 @@ function renderRoomView() {
   };
 
   if (tierMeta) addTag(state.lang === "ar" ? tierMeta.ar : tierMeta.en, "meta-tag tier");
-  if (q.dynamic_mode && activeDynNames.length > 0) {
+  if (renderMode === "choice_predict" && activeDynNames.length > 0) {
+    addTag(t("dynBadgeChoicePredict"), "meta-tag choice");
+  } else if (renderMode === "dynamic" && q.dynamic_mode && activeDynNames.length > 0) {
     const dKey =
       q.dynamic_mode === "predict1"
         ? "dynBadgePredict1"
@@ -996,12 +1075,18 @@ function renderRoomView() {
     }
   };
 
-  const primaryTemplate = (activeDynNames.length > 0)
-    ? (state.lang === "ar" ? q.dynamic_text_ar : q.dynamic_text_en)
-    : (state.lang === "ar" ? q.text_ar : q.text_en);
-  const secondaryTemplate = (activeDynNames.length > 0)
-    ? (state.lang === "ar" ? q.dynamic_text_en : q.dynamic_text_ar)
-    : (state.lang === "ar" ? q.text_en : q.text_ar);
+  const primaryTemplate =
+    renderMode === "choice_predict" && activeDynNames.length > 0
+      ? (state.lang === "ar" ? q.choice_prompt_ar : q.choice_prompt_en)
+      : renderMode === "dynamic" && activeDynNames.length > 0
+        ? (state.lang === "ar" ? q.dynamic_text_ar : q.dynamic_text_en)
+        : (state.lang === "ar" ? q.text_ar : q.text_en);
+  const secondaryTemplate =
+    renderMode === "choice_predict" && activeDynNames.length > 0
+      ? (state.lang === "ar" ? q.choice_prompt_en : q.choice_prompt_ar)
+      : renderMode === "dynamic" && activeDynNames.length > 0
+        ? (state.lang === "ar" ? q.dynamic_text_en : q.dynamic_text_ar)
+        : (state.lang === "ar" ? q.text_en : q.text_ar);
 
   renderCardTemplate($("cardQuestionText"), primaryTemplate, activeDynNames);
   const peekEl = $("cardPeekText");
@@ -1013,6 +1098,9 @@ function renderRoomView() {
     peekEl.classList.add("hidden");
   }
   $("peekLangBtn").classList.toggle("active", r.peekOtherLang);
+
+  // Interactive Guess-My-Choice stage (secret voting + simultaneous auto-reveal)
+  renderChoiceStage(q, renderMode, activeDynNames);
 
   // Follow-up & Twist & Card DNA
   const fuText = state.lang === "ar" ? q.follow_up_ar : q.follow_up_en;
@@ -1105,12 +1193,7 @@ function advanceCard(delta = 1) {
   r.cardIdx = next;
   const nextCard = r.deck[r.cardIdx];
   if (nextCard?.id) markQuestionSeen(nextCard.id);
-  const reqN = nextCard ? dynamicRequiredCount(nextCard.dynamic_mode) : 0;
-  if (reqN > 0 && r.cfg?.playerNamesMode !== false && r.players.length >= nextCard.min_players) {
-    r.activeCardNames = pickCardPlayerNames(r.players, r.cfg?.seed || 42, nextCard.id, reqN, r.cardIdx);
-  } else {
-    r.activeCardNames = [];
-  }
+  prepareCardPresentation(nextCard, r.cardIdx);
   if (delta > 0 && r.players.length > 1) {
     r.activePlayerIdx = (r.activePlayerIdx + 1) % r.players.length;
   }
@@ -1120,6 +1203,179 @@ function advanceCard(delta = 1) {
   r.showDislikeReasons = false;
   if (r.isHost) roomSync.broadcastState(getRoomSnapshot());
   renderRoomView();
+}
+
+function renderChoiceStage(q, renderMode, activeDynNames) {
+  const stage = $("choiceStage");
+  if (!stage) return;
+  const r = state.room;
+  if (renderMode !== "choice_predict" || !q.has_choice_predict || !activeDynNames.length) {
+    stage.classList.add("hidden");
+    return;
+  }
+  stage.classList.remove("hidden");
+
+  const targetName = activeDynNames[0];
+  const targetKey = normalizePlayerKey(targetName);
+  const cardKey = getCardKey(q, r.cardIdx);
+  const votesMap = r.choiceVotesByCard[cardKey] || {};
+  const isAdmin = canControlRoom();
+
+  const localPlayers = (Array.isArray(r.playerMeta) ? r.playerMeta : [])
+    .filter((m) => m.isLocal)
+    .map((m) => m.name);
+  const selectableVoters = isAdmin && localPlayers.length > 0
+    ? [r.myName, ...localPlayers.filter((n) => n !== r.myName)]
+    : [r.myName];
+  if (!selectableVoters.includes(r.localVotingAs)) r.localVotingAs = r.myName;
+  const activeVoterName = selectableVoters.length > 1 ? r.localVotingAs : r.myName;
+  const activeVoterKey = normalizePlayerKey(activeVoterName);
+
+  const onlinePlayers = (Array.isArray(r.playerMeta) && r.playerMeta.length > 0)
+    ? r.playerMeta.filter((m) => !m.isLocal).map((m) => m.name)
+    : r.players;
+  const expectedVoters = r.syncMode === "local" ? r.players : (onlinePlayers.length >= 2 ? onlinePlayers : r.players);
+  const allExpectedVoted = expectedVoters.length >= 2 && expectedVoters.every((n) => Boolean(votesMap[normalizePlayerKey(n)]));
+  const isRevealed = r.choiceRevealedCardKey === cardKey || allExpectedVoted;
+
+  const banner = $("choiceBanner");
+  const isTargetSelf = activeVoterKey === targetKey;
+  banner.className = `choice-banner ${isTargetSelf ? "is-target" : ""}`;
+  banner.textContent = (isTargetSelf ? t("choiceBannerTarget") : t("choiceBannerGuesser")).replace("{name}", targetName);
+
+  const actorBar = $("choiceLocalActorBar");
+  actorBar.textContent = "";
+  if (isAdmin && selectableVoters.length > 1) {
+    actorBar.classList.remove("hidden");
+    const lbl = document.createElement("span");
+    lbl.className = "muted tiny-text";
+    lbl.textContent = t("choiceVoteAsLabel");
+    actorBar.appendChild(lbl);
+    for (const vName of selectableVoters) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      const hasV = Boolean(votesMap[normalizePlayerKey(vName)]);
+      chip.className = `tier-mini-btn ${vName === activeVoterName ? "active" : ""}`;
+      chip.textContent = `${hasV ? "✅ " : ""}${vName}`;
+      chip.addEventListener("click", () => {
+        r.localVotingAs = vName;
+        renderRoomView();
+      });
+      actorBar.appendChild(chip);
+    }
+  } else {
+    actorBar.classList.add("hidden");
+  }
+
+  const options = state.lang === "ar" ? q.choice_options_ar : q.choice_options_en;
+  const letters = state.lang === "ar" ? ["أ", "ب", "ج", "د", "هـ"] : ["A", "B", "C", "D", "E"];
+  const myChoiceIdx = votesMap[activeVoterKey]?.choiceIdx;
+  const targetChoiceIdx = votesMap[targetKey]?.choiceIdx;
+
+  const optWrap = $("choiceOptionsList");
+  optWrap.textContent = "";
+  options.forEach((optText, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const classes = ["choice-option-btn"];
+    if (myChoiceIdx === idx) classes.push("selected");
+    if (isRevealed && targetChoiceIdx === idx) classes.push("revealed-truth");
+    btn.className = classes.join(" ");
+    btn.disabled = isRevealed;
+
+    const badge = document.createElement("span");
+    badge.className = "choice-letter";
+    badge.textContent = letters[idx] || String(idx + 1);
+    const txt = document.createElement("span");
+    txt.textContent = optText;
+    btn.appendChild(badge);
+    btn.appendChild(txt);
+
+    btn.addEventListener("click", async () => {
+      if (isRevealed) return;
+      if (!r.choiceVotesByCard[cardKey]) r.choiceVotesByCard[cardKey] = {};
+      r.choiceVotesByCard[cardKey][activeVoterKey] = {
+        playerName: activeVoterName,
+        playerKey: activeVoterKey,
+        choiceIdx: idx,
+      };
+      renderRoomView();
+      await roomSync.submitChoiceVote({ cardKey, playerName: activeVoterName, choiceIdx: idx });
+    });
+    optWrap.appendChild(btn);
+  });
+
+  const doneCount = expectedVoters.filter((n) => Boolean(votesMap[normalizePlayerKey(n)])).length;
+  $("choiceProgressText").textContent = t("choiceLockedProgress")
+    .replace("{done}", String(doneCount))
+    .replace("{total}", String(expectedVoters.length));
+
+  const chipsWrap = $("choiceVoterChips");
+  chipsWrap.textContent = "";
+  for (const pName of r.players) {
+    const locked = Boolean(votesMap[normalizePlayerKey(pName)]);
+    const sp = document.createElement("span");
+    sp.className = `voter-chip ${locked ? "locked" : ""}`;
+    sp.textContent = `${locked ? "✅" : "⏳"} ${pName}`;
+    chipsWrap.appendChild(sp);
+  }
+
+  const revealBtn = $("choiceRevealBtn");
+  revealBtn.textContent = t("choiceRevealBtn");
+  revealBtn.classList.toggle("hidden", !isAdmin || isRevealed);
+
+  const revealPanel = $("choiceRevealPanel");
+  revealPanel.textContent = "";
+  if (isRevealed) {
+    revealPanel.classList.remove("hidden");
+    const truthLine = document.createElement("div");
+    truthLine.className = "reveal-truth-line";
+    if (typeof targetChoiceIdx === "number" && options[targetChoiceIdx]) {
+      truthLine.textContent = `${t("choiceTruthHeader").replace("{name}", targetName)} «${options[targetChoiceIdx]}»`;
+    } else {
+      truthLine.textContent = t("choiceTruthMissing").replace("{name}", targetName);
+    }
+    revealPanel.appendChild(truthLine);
+
+    const listEl = document.createElement("div");
+    listEl.className = "reveal-results-list";
+    let hits = 0;
+    let guesserTotal = 0;
+    for (const pName of r.players) {
+      const pk = normalizePlayerKey(pName);
+      if (pk === targetKey) continue;
+      const pv = votesMap[pk];
+      if (!pv) continue;
+      guesserTotal++;
+      const isHit = typeof targetChoiceIdx === "number" && pv.choiceIdx === targetChoiceIdx;
+      if (isHit) hits++;
+      const row = document.createElement("div");
+      row.className = `reveal-row ${typeof targetChoiceIdx === "number" ? (isHit ? "hit" : "miss") : ""}`;
+      const left = document.createElement("span");
+      left.textContent = pName;
+      const right = document.createElement("span");
+      const pickedTxt = options[pv.choiceIdx] || "";
+      right.textContent = typeof targetChoiceIdx === "number"
+        ? (isHit ? t("choiceHitTag") : `${t("choiceMissTag")} ${pickedTxt}`)
+        : pickedTxt;
+      row.appendChild(left);
+      row.appendChild(right);
+      listEl.appendChild(row);
+    }
+    revealPanel.appendChild(listEl);
+
+    if (typeof targetChoiceIdx === "number" && guesserTotal > 0) {
+      const sum = document.createElement("span");
+      sum.className = "reveal-summary-pill";
+      sum.textContent = t("choiceAccuracySummary")
+        .replace("{hits}", String(hits))
+        .replace("{total}", String(guesserTotal))
+        .replace("{name}", targetName);
+      revealPanel.appendChild(sum);
+    }
+  } else {
+    revealPanel.classList.add("hidden");
+  }
 }
 
 function recordCardVote(vote, reason = "") {
@@ -1407,6 +1663,8 @@ function bindEvents() {
     const prevCount = state.room.players.length;
     if (!state.room.players.some((p) => p.trim().toLowerCase() === name.toLowerCase())) {
       state.room.players.push(name);
+      if (!Array.isArray(state.room.playerMeta)) state.room.playerMeta = [];
+      state.room.playerMeta.push({ name, nameKey: normalizePlayerKey(name), isOwner: false, isLocal: true });
     }
     $("addPlayerInput").value = "";
     renderRoomPlayers();
@@ -1425,6 +1683,16 @@ function bindEvents() {
     state.room.peekOtherLang = !state.room.peekOtherLang;
     renderRoomView();
   });
+  const revealBtn = $("choiceRevealBtn");
+  if (revealBtn) {
+    revealBtn.addEventListener("click", () => {
+      if (!canControlRoom()) return;
+      const q = state.room.deck[state.room.cardIdx];
+      state.room.choiceRevealedCardKey = getCardKey(q, state.room.cardIdx);
+      if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
+      renderRoomView();
+    });
+  }
   $("toggleFollowUpBtn").addEventListener("click", () => {
     state.room.showFollowUp = !state.room.showFollowUp;
     if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
@@ -1502,8 +1770,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=12705-13k"),
-      fetch("data/taxonomy.json?v=12705-13k"),
+      fetch("data/questions.min.json?v=12705-choice"),
+      fetch("data/taxonomy.json?v=12705-choice"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();

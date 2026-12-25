@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DeckEngine } from "../docs/js/deckEngine.js";
+import { DeckEngine, resolveCardRenderMode } from "../docs/js/deckEngine.js";
 import { PRESETS } from "../docs/js/config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -97,30 +97,66 @@ const officeDeck = engine.buildDeck({ selectedTiers: [1], relationship: "coworke
 assert.ok(officeDeck.every((q) => q.tierLevel === 1), "Office Safe deck leaked non-Tier-1 card!");
 console.log(`PASS 4b: Office Safe purity 100% Tier 1 (${officeDeck.length}/60).`);
 
-// 5. Dynamic player-name auto-gating tests (predict1 at 2+, vs2/spotlight2 at 3+, rank3 at 4+)
+// 5. Dynamic player-name auto-gating tests (predict1/choice_predict at 2+, vs2/spotlight2 at 3+, rank3 at 4+)
 const d1 = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 101 }, { deckSize: 60, playerCount: 1 });
-assert.equal(d1.filter((q) => q.dynamic_mode).length, 0, "playerCount=1 must yield 0 dynamic cards");
+assert.equal(d1.filter((q) => resolveCardRenderMode(q, { playerNamesMode: true }, 1, 101, 0) !== "standard").length, 0, "playerCount=1 must render 0 interactive cards");
 
 const d2 = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 101 }, { deckSize: 60, playerCount: 2 });
-const d2Dyn = d2.filter((q) => q.dynamic_mode);
-assert.ok(d2Dyn.length >= 6, `Expected >=6 predict1 cards at 2 players, got ${d2Dyn.length}`);
+const d2Interactive = d2.filter((q, i) => resolveCardRenderMode(q, { playerNamesMode: true }, 2, 101, i) !== "standard");
+const d2DynOnly = d2.filter((q, i) => resolveCardRenderMode(q, { playerNamesMode: true }, 2, 101, i) === "dynamic");
+assert.ok(d2Interactive.length >= 10, `Expected >=10 interactive cards at 2 players, got ${d2Interactive.length}`);
 assert.ok(
-  d2Dyn.every((q) => q.dynamic_mode === "predict1"),
-  `Expected 100% predict1 at 2 players, found modes: ${[...new Set(d2Dyn.map((q) => q.dynamic_mode))].join(", ")}`
+  d2DynOnly.every((q) => q.dynamic_mode === "predict1"),
+  `Expected 100% predict1 for dynamic-mode cards at 2 players, found: ${[...new Set(d2DynOnly.map((q) => q.dynamic_mode))].join(", ")}`
 );
 
 const d3 = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 101 }, { deckSize: 60, playerCount: 3 });
-const d3Dyn = d3.filter((q) => q.dynamic_mode);
-assert.ok(d3Dyn.length >= 8, `Expected >=8 dynamic cards at 3 players, got ${d3Dyn.length}`);
-assert.equal(d3Dyn.filter((q) => q.dynamic_mode === "rank3").length, 0, "rank3 must NOT appear at 3 players");
+const d3Dyn = d3.filter((q, i) => resolveCardRenderMode(q, { playerNamesMode: true }, 3, 101, i) !== "standard");
+const d3Rank3 = d3.filter((q, i) => resolveCardRenderMode(q, { playerNamesMode: true }, 3, 101, i) === "dynamic" && q.dynamic_mode === "rank3");
+assert.ok(d3Dyn.length >= 10, `Expected >=10 interactive cards at 3 players, got ${d3Dyn.length}`);
+assert.equal(d3Rank3.length, 0, "rank3 must NOT render in dynamic mode at 3 players");
 
 const d4 = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 101 }, { deckSize: 60, playerCount: 4 });
-const d4Dyn = d4.filter((q) => q.dynamic_mode);
-assert.ok(d4Dyn.length >= 8, `Expected >=8 dynamic cards at 4 players, got ${d4Dyn.length}`);
+const d4Dyn = d4.filter((q, i) => resolveCardRenderMode(q, { playerNamesMode: true }, 4, 101, i) !== "standard");
+assert.ok(d4Dyn.length >= 10, `Expected >=10 interactive cards at 4 players, got ${d4Dyn.length}`);
 
 const dOff = engine.buildDeck({ ...chill, playerNamesMode: false, seed: 101 }, { deckSize: 60, playerCount: 5 });
-assert.equal(dOff.filter((q) => q.dynamic_mode).length, 0, "playerNamesMode=false must yield 0 dynamic cards");
+assert.equal(dOff.filter((q, i) => resolveCardRenderMode(q, { playerNamesMode: false }, 5, 101, i) !== "standard").length, 0, "playerNamesMode=false must render 0 interactive cards");
 
-console.log(`PASS 5: Dynamic auto-gating OK (p1=0, p2=${d2Dyn.length} predict1-only, p3=${d3Dyn.length} w/0 rank3, p4=${d4Dyn.length}, off=0).`);
+console.log(`PASS 5: Dynamic auto-gating OK (p1=0, p2=${d2Interactive.length} interactive/${d2DynOnly.length} predict1, p3=${d3Dyn.length} w/0 rank3, p4=${d4Dyn.length}, off=0).`);
+
+// 6. Unified Guess-My-Choice (choice_predict) invariants, deck visibility & weighted mode selection
+const choiceCards = engine.questions.filter((q) => q.has_choice_predict);
+assert.ok(choiceCards.length >= 600, `Expected >=600 choice_predict cards, got ${choiceCards.length}`);
+const tiersWithChoice = new Set(choiceCards.map((q) => q.tierLevel));
+assert.equal(tiersWithChoice.size, 5, "Expected choice_predict cards across all 5 tiers");
+for (const q of choiceCards) {
+  assert.ok(q.choice_prompt_en.includes("{p1}") && !q.choice_prompt_en.includes("{p2}") && !q.choice_prompt_en.includes("{p3}"), `Bad choice_prompt_en on ${q.id}`);
+  assert.ok(q.choice_prompt_ar.includes("{p1}") && !q.choice_prompt_ar.includes("{p2}") && !q.choice_prompt_ar.includes("{p3}"), `Bad choice_prompt_ar on ${q.id}`);
+  assert.ok(q.choice_options_en.length >= 2 && q.choice_options_en.length <= 4, `Bad EN option count on ${q.id}`);
+  assert.equal(q.choice_options_en.length, q.choice_options_ar.length, `Mismatched EN/AR option count on ${q.id}`);
+}
+const p2ChoiceDeck = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 202 }, { deckSize: 60, playerCount: 2 });
+const p3ChoiceDeck = engine.buildDeck({ ...chill, playerNamesMode: true, seed: 202 }, { deckSize: 60, playerCount: 3 });
+const p2ChoiceCount = p2ChoiceDeck.filter((q) => q.has_choice_predict).length;
+const p3ChoiceCount = p3ChoiceDeck.filter((q) => q.has_choice_predict).length;
+assert.ok(p2ChoiceCount >= 8, `Expected >=8 choice_predict cards at 2 players, got ${p2ChoiceCount}`);
+assert.ok(p3ChoiceCount >= 8, `Expected >=8 choice_predict cards at 3 players, got ${p3ChoiceCount}`);
+
+// Weighted render-mode resolver check on multi-mode cards
+const multiModeCards = choiceCards.filter((q) => q.dynamic_mode);
+assert.ok(multiModeCards.length >= 200, `Expected >=200 triple-mode cards, got ${multiModeCards.length}`);
+assert.equal(resolveCardRenderMode(multiModeCards[0], { playerNamesMode: true }, 1, 123, 0), "standard");
+assert.equal(resolveCardRenderMode(multiModeCards[0], { playerNamesMode: false }, 4, 123, 0), "standard");
+let choiceWins = 0;
+const sampleN = Math.min(200, multiModeCards.length);
+for (let i = 0; i < sampleN; i++) {
+  if (resolveCardRenderMode(multiModeCards[i], { playerNamesMode: true }, 3, 555 + i * 97, i) === "choice_predict") {
+    choiceWins++;
+  }
+}
+const choicePct = (choiceWins / sampleN) * 100;
+assert.ok(choicePct > 60, `Expected >60% choice_predict selection on triple-mode cards, got ${choicePct.toFixed(1)}%`);
+console.log(`PASS 6: choice_predict OK (${choiceCards.length} live, ${multiModeCards.length} triple-mode, p2=${p2ChoiceCount}/60, p3=${p3ChoiceCount}/60, choiceWeight=${choicePct.toFixed(1)}%).`);
 
 console.log("\nALL RANDOMIZATION & STEERING TESTS PASSED!");

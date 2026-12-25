@@ -57,6 +57,29 @@ export function dynamicMinPlayers(mode) {
   return 1;
 }
 
+/**
+ * Weighted presentation-mode resolver for single-row multi-mode cards.
+ * Favors the rarer interactive `choice_predict` mode so it shines in live decks!
+ */
+export function resolveCardRenderMode(q, cfg = {}, playerCount = 1, seed = 42, cardIdx = 0) {
+  if (!q || cfg?.playerNamesMode === false || playerCount < 2) return "standard";
+  const hasChoice = Boolean(q.has_choice_predict);
+  const hasDyn = Boolean(q.dynamic_mode && playerCount >= q.min_players);
+  if (!hasChoice && !hasDyn) return "standard";
+
+  const combined = (Number(seed || 42) ^ hashString32(String(q.id || "")) ^ Math.imul((cardIdx | 0) + 1, 1597334677)) >>> 0;
+  const roll = mulberry32(combined)();
+  if (hasChoice && hasDyn) {
+    if (roll < 0.72) return "choice_predict";
+    if (roll < 0.94) return "dynamic";
+    return "standard";
+  }
+  if (hasChoice) {
+    return roll < 0.85 ? "choice_predict" : "standard";
+  }
+  return roll < 0.88 ? "dynamic" : "standard";
+}
+
 export class DeckEngine {
   constructor(payload, taxonomy) {
     this.enums = payload.enums;
@@ -66,6 +89,16 @@ export class DeckEngine {
       const dynamic_mode = row[19] || "";
       const dynamic_text_en = row[20] || "";
       const dynamic_text_ar = row[21] || "";
+      const choice_prompt_en = row[22] || "";
+      const choice_prompt_ar = row[23] || "";
+      const choice_options_en = Array.isArray(row[24]) ? row[24] : [];
+      const choice_options_ar = Array.isArray(row[25]) ? row[25] : [];
+      const has_choice_predict = Boolean(
+        choice_prompt_en &&
+          choice_prompt_ar &&
+          choice_options_en.length >= 2 &&
+          choice_options_en.length === choice_options_ar.length
+      );
       const q = {
         id: row[0],
         text_en: row[1],
@@ -92,6 +125,11 @@ export class DeckEngine {
         dynamic_mode,
         dynamic_text_en,
         dynamic_text_ar,
+        choice_prompt_en,
+        choice_prompt_ar,
+        choice_options_en,
+        choice_options_ar,
+        has_choice_predict,
         min_players: dynamicMinPlayers(dynamic_mode),
       };
       this.byId.set(q.id, q);
@@ -100,16 +138,18 @@ export class DeckEngine {
   }
 
   _isEligibleDynamic(q, cfg, playerCount) {
-    if (!q.dynamic_mode) return false;
     const enabled = cfg.playerNamesMode !== false;
-    return enabled && playerCount >= q.min_players;
+    if (!enabled) return false;
+    if (q.has_choice_predict && playerCount >= 2) return true;
+    if (q.dynamic_mode && playerCount >= q.min_players) return true;
+    return false;
   }
 
   _isPointingOnly(q, cats, cfg = {}, playerCount = 1) {
-    // Allow dynamic player-name cards whenever enabled & enough players are present
+    // Allow dynamic / choice_predict cards whenever enabled & enough players are present
     if (this._isEligibleDynamic(q, cfg, playerCount)) return false;
-    // Turning playerNamesMode OFF always hides all dynamic player-name cards (even inside group_dynamic)
-    if (q.dynamic_mode && cfg.playerNamesMode === false) return true;
+    // Turning playerNamesMode OFF always hides dynamic-only & choice-only cards
+    if ((q.dynamic_mode || q.has_choice_predict) && cfg.playerNamesMode === false) return true;
     // Otherwise omit point_at_someone prompts unless group_dynamic is explicitly chosen
     if (q.dynamic_mode && playerCount < q.min_players) return true;
     if (cats.has("group_dynamic")) return false;
@@ -165,9 +205,9 @@ export class DeckEngine {
     // 1: Previously seen (in excludeIds, not in deprioritizedIds)
     // 2: Disliked/skipped last resort (in deprioritizedIds)
     const buckets = [
-      { uni: [], themed: [], dyn: [] },
-      { uni: [], themed: [], dyn: [] },
-      { uni: [], themed: [], dyn: [] },
+      { uni: [], themed: [], dyn: [], choice: [] },
+      { uni: [], themed: [], dyn: [], choice: [] },
+      { uni: [], themed: [], dyn: [], choice: [] },
     ];
 
     for (const q of this.questions) {
@@ -196,7 +236,9 @@ export class DeckEngine {
 
       const bIdx = deprioritizedIds.has(q.id) ? 2 : excludeIds.has(q.id) ? 1 : 0;
       const bucket = buckets[bIdx];
-      if (dynActive && q.dynamic_mode && playerCount >= q.min_players) {
+      if (dynActive && q.has_choice_predict) {
+        bucket.choice.push({ q, sampleKey });
+      } else if (dynActive && q.dynamic_mode && playerCount >= q.min_players) {
         bucket.dyn.push({ q, sampleKey });
       } else if (q.is_theme_sprinkle) {
         bucket.themed.push({ q, sampleKey });
@@ -209,13 +251,15 @@ export class DeckEngine {
       b.uni.sort((a, bItem) => bItem.sampleKey - a.sampleKey);
       b.themed.sort((a, bItem) => bItem.sampleKey - a.sampleKey);
       b.dyn.sort((a, bItem) => bItem.sampleKey - a.sampleKey);
+      b.choice.sort((a, bItem) => bItem.sampleKey - a.sampleKey);
     }
 
     const effectiveRatio = themes.size > 0 ? Math.max(sprinkleRatio, 0.45) : sprinkleRatio;
-    const targetDyn = dynActive ? Math.round(deckSize * (playerCount >= 3 ? 0.25 : 0.20)) : 0;
-    const remainingAfterDyn = deckSize - targetDyn;
-    const targetThemed = Math.round(remainingAfterDyn * effectiveRatio);
-    const targetUni = remainingAfterDyn - targetThemed;
+    const targetChoice = dynActive ? Math.round(deckSize * 0.22) : 0;
+    const targetDyn = dynActive ? Math.round(deckSize * (playerCount >= 3 ? 0.18 : 0.10)) : 0;
+    const remainingAfterInteractive = Math.max(0, deckSize - targetChoice - targetDyn);
+    const targetThemed = Math.round(remainingAfterInteractive * effectiveRatio);
+    const targetUni = remainingAfterInteractive - targetThemed;
 
     const picked = [];
     const usedClusters = new Set();
@@ -235,11 +279,17 @@ export class DeckEngine {
     };
 
     // Pass 1: fill strictly from fresh unseen bucket first, then seen, then disliked
+    let choiceLeft = targetChoice;
     let dynLeft = targetDyn;
     let uniLeft = targetUni;
     let themedLeft = targetThemed;
     for (const b of buckets) {
       if (picked.length >= deckSize) break;
+      if (choiceLeft > 0) {
+        const beforeCh = picked.length;
+        tryTake(b.choice, choiceLeft);
+        choiceLeft = Math.max(0, choiceLeft - (picked.length - beforeCh));
+      }
       if (dynLeft > 0) {
         const beforeDyn = picked.length;
         tryTake(b.dyn, dynLeft);
@@ -260,6 +310,7 @@ export class DeckEngine {
       if (picked.length >= deckSize) break;
       tryTake(b.uni, deckSize - picked.length);
       if (picked.length < deckSize) tryTake(b.themed, deckSize - picked.length);
+      if (picked.length < deckSize) tryTake(b.choice, deckSize - picked.length);
       if (picked.length < deckSize) tryTake(b.dyn, deckSize - picked.length);
     }
 
@@ -268,6 +319,7 @@ export class DeckEngine {
       if (picked.length >= deckSize) break;
       tryTake(b.uni, deckSize - picked.length, true);
       if (picked.length < deckSize) tryTake(b.themed, deckSize - picked.length, true);
+      if (picked.length < deckSize) tryTake(b.choice, deckSize - picked.length, true);
       if (picked.length < deckSize) tryTake(b.dyn, deckSize - picked.length, true);
     }
 
@@ -277,12 +329,14 @@ export class DeckEngine {
       [picked[i], picked[j]] = [picked[j], picked[i]];
     }
 
-    // Light anti-clump pass: vary category, cluster, and avoid back-to-back dynamic cards
+    // Light anti-clump pass: vary category, cluster, and avoid back-to-back dynamic/choice cards
     for (let i = 1; i < picked.length; i++) {
       const prev = picked[i - 1];
       const cur = picked[i];
+      const sameChoice = Boolean(prev.has_choice_predict) && Boolean(cur.has_choice_predict);
       const sameDyn = Boolean(prev.dynamic_mode) && Boolean(cur.dynamic_mode);
       if (
+        sameChoice ||
         sameDyn ||
         cur.primary_category === prev.primary_category ||
         (cur.concept_cluster_id && cur.concept_cluster_id === prev.concept_cluster_id)
@@ -290,8 +344,10 @@ export class DeckEngine {
         const limit = Math.min(picked.length, i + 7);
         for (let k = i + 1; k < limit; k++) {
           const cand = picked[k];
+          const candSameChoice = Boolean(prev.has_choice_predict) && Boolean(cand.has_choice_predict);
           const candSameDyn = Boolean(prev.dynamic_mode) && Boolean(cand.dynamic_mode);
           if (
+            !candSameChoice &&
             !candSameDyn &&
             cand.primary_category !== prev.primary_category &&
             (!cand.concept_cluster_id || cand.concept_cluster_id !== prev.concept_cluster_id)

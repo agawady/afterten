@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS questions (
     dynamic_mode TEXT NOT NULL DEFAULT '',
     dynamic_text_en TEXT NOT NULL DEFAULT '',
     dynamic_text_ar TEXT NOT NULL DEFAULT '',
+    choice_prompt_en TEXT NOT NULL DEFAULT '',
+    choice_prompt_ar TEXT NOT NULL DEFAULT '',
+    choice_options_en TEXT NOT NULL DEFAULT '[]',
+    choice_options_ar TEXT NOT NULL DEFAULT '[]',
 
     original_language TEXT NOT NULL DEFAULT 'en',
     raw_text_original TEXT NOT NULL,

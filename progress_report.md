@@ -1,13 +1,14 @@
 # AfterTen · Live Progress Snapshot
 
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-25
 - **Live Site:** `https://afterten.web.app/` (verified `HTTP 200`, `Cache-Control: no-cache`, `0` console / network errors)
-- **Live Production Count:** **`12,705`** (100% EN + Light Modern Arabic parity)
-- **Global Mean `quality_score`:** **`89.61 / 100`** (latest `13k` Pro wave avg **`94.19 / 100`**, strict `>= 92/100` floor)
-- **Dynamic Player-Name Cards:** **`2,062`** (`predict1` 2+: `778` · `vs2` 3+: `610` · `spotlight2` 3+: `322` · `rank3` 4+: `352`)
+- **Live Production Count:** **`12,705`** (single-row multi-mode, 100% EN + Light Modern Arabic parity)
+- **Global Mean `quality_score`:** **`89.61 / 100`** (latest `choice_predict` Pro double-check: **`94.97`** quality / **`94.61`** balance / **`96.28`** Arabic)
+- **Dynamic Player-Name Cards:** **`2,699`** (`predict1` 2+: `1,415` · `vs2` 3+: `610` · `spotlight2` 3+: `322` · `rank3` 4+: `352`)
+- **Unified `choice_predict` Secret-Vote Cards:** **`1,568`** (**ALL triple-mode**, `0` duplicate rows! `T1: 331` · `T2: 316` · `T3: 281` · `T4: 333` · `T5: 307`)
 - **Quarantined Silly Cards (local side DB):** **`2,000`** (`data/quarantined_silly_questions.sqlite`, NOT live)
 - **Unique Root Domains:** **`268`**
-- **Hard Invariants:** `json_leaks=0`, `none_leaks=0`, `esc_quote_leaks=0`, `broken_placeholders=0`, `cliche_leaks=0`, `arabic_antipattern_leaks=0`
+- **Hard Invariants:** `json_leaks=0`, `none_leaks=0`, `esc_quote_leaks=0`, `broken_placeholders=0`, `broken_choice_cards=0`, `cliche_leaks=0`, `arabic_antipattern_leaks=0`
 
 ## Live Breakdown
 
@@ -36,12 +37,13 @@
 
 ## Automated Verification Suite (`scripts/test_deck_randomization.mjs`)
 - Zero intra-deck duplicates across 20 decks (`1,200` cards): **PASS**
-- Avg pairwise cross-room overlap WITHOUT seen-history: **`1.15%`** (target `< 15%`): **PASS**
+- Avg pairwise cross-room overlap WITHOUT seen-history: **`1.26%`** (target `< 15%`): **PASS**
 - 15 consecutive `Chill Hangout` rooms w/ seen-history: **`900/900` unique**: **PASS**
 - 10 consecutive `T4+T5` rooms w/ seen-history: **`600/600` unique**: **PASS**
-- 5-seed avg emotional depth steering: `Chill = 31.7` vs **`Deep = 56.2`**: **PASS**
+- 5-seed avg emotional depth steering: `Chill = 32.4` vs **`Deep = 56.8`**: **PASS**
 - `Office Safe` purity: **`60/60` Tier 1**: **PASS**
-- Dynamic auto-gating: `p1=0`, `p2=12 (predict1-only)`, `p3=15 (0 rank3)`, `p4=15`, `toggle OFF=0`: **PASS**
+- Dynamic auto-gating: `p1=0`, `p2=18 interactive (8 predict1)`, `p3=23 (0 rank3)`, `p4=21`, `toggle OFF=0`: **PASS**
+- `choice_predict` invariants & weighted mode selection: **`1,568` live (`1,568` triple-mode), `p2=13/60`, `p3=13/60`, `choiceWeight=71.5%`**: **PASS**
 
 ## Optional Next Improvements (If Requested Later)
 - Expand `icebreaker` (`736`) toward `1,000+` if desired.

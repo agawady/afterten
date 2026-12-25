@@ -93,7 +93,7 @@ export function buildInviteURL(roomCode, cfg) {
   return url.toString();
 }
 
-function sortPlayerDocs(docs) {
+function extractPlayerMeta(docs) {
   const rows = docs.map((d) => (typeof d.data === "function" ? d.data() : d));
   rows.sort((a, b) => {
     if (Boolean(a.isOwner) !== Boolean(b.isOwner)) return a.isOwner ? -1 : 1;
@@ -102,7 +102,35 @@ function sortPlayerDocs(docs) {
     if (ta !== tb) return ta - tb;
     return String(a.name || "").localeCompare(String(b.name || ""));
   });
-  return rows.map((r) => r.name).filter(Boolean);
+  return rows
+    .filter((r) => Boolean(r && r.name))
+    .map((r) => ({
+      name: r.name,
+      nameKey: r.nameKey || normalizePlayerKey(r.name),
+      isOwner: Boolean(r.isOwner),
+      isLocal: Boolean(r.isLocal),
+    }));
+}
+
+function sortPlayerDocs(docs) {
+  return extractPlayerMeta(docs).map((m) => m.name);
+}
+
+function groupChoiceVotes(docs) {
+  const byCard = {};
+  for (const d of docs) {
+    const v = typeof d.data === "function" ? d.data() : d;
+    if (!v || !v.cardKey || typeof v.choiceIdx !== "number") continue;
+    const pk = v.playerKey || normalizePlayerKey(v.playerName || "");
+    if (!pk) continue;
+    if (!byCard[v.cardKey]) byCard[v.cardKey] = {};
+    byCard[v.cardKey][pk] = {
+      playerName: v.playerName || "",
+      playerKey: pk,
+      choiceIdx: v.choiceIdx,
+    };
+  }
+  return byCard;
 }
 
 /**
@@ -112,7 +140,7 @@ function sortPlayerDocs(docs) {
  * - Real-time onSnapshot listeners update every guest the instant Owner acts.
  */
 export class FirebaseRoomSync {
-  constructor({ onPlayersChange, onStateUpdate, onStatusChange }) {
+  constructor({ onPlayersChange, onStateUpdate, onStatusChange, onChoiceVotesChange }) {
     this.isCloud = true;
     this.isHost = false;
     this.roomCode = "";
@@ -120,9 +148,11 @@ export class FirebaseRoomSync {
     this._startPromise = null;
     this.unsubRoom = null;
     this.unsubPlayers = null;
+    this.unsubVotes = null;
     this.onPlayersChange = onPlayersChange;
     this.onStateUpdate = onStateUpdate;
     this.onStatusChange = onStatusChange;
+    this.onChoiceVotesChange = onChoiceVotesChange;
   }
 
   destroy() {
@@ -133,6 +163,10 @@ export class FirebaseRoomSync {
     if (this.unsubPlayers) {
       try { this.unsubPlayers(); } catch {}
       this.unsubPlayers = null;
+    }
+    if (this.unsubVotes) {
+      try { this.unsubVotes(); } catch {}
+      this.unsubVotes = null;
     }
     this.isHost = false;
     this.roomCode = "";
@@ -170,6 +204,8 @@ export class FirebaseRoomSync {
           cfg: snap.cfg,
           currentCardId: snap.currentCardId || null,
           activeCardNames: Array.isArray(snap.activeCardNames) ? snap.activeCardNames : [],
+          activeRenderMode: snap.activeRenderMode || "standard",
+          choiceRevealedCardKey: snap.choiceRevealedCardKey || "",
           cardIdx: snap.cardIdx || 0,
           deckLength: snap.deckLength || 60,
           activePlayerIdx: snap.activePlayerIdx || 0,
@@ -194,12 +230,24 @@ export class FirebaseRoomSync {
         this.unsubPlayers = fs.onSnapshot(
           playersCol,
           (qs) => {
-            const names = sortPlayerDocs(qs.docs);
-            if (this.onPlayersChange) this.onPlayersChange(names);
+            const metaList = extractPlayerMeta(qs.docs);
+            const names = metaList.map((m) => m.name);
+            if (this.onPlayersChange) this.onPlayersChange(names, metaList);
             this.onStatusChange("host_live", Math.max(0, names.length - 1));
           },
           (err) => {
             console.warn("Host players listener error:", err);
+          }
+        );
+
+        const votesCol = fs.collection(db, "rooms", roomCode, "choiceVotes");
+        this.unsubVotes = fs.onSnapshot(
+          votesCol,
+          (qs) => {
+            if (this.onChoiceVotesChange) this.onChoiceVotesChange(groupChoiceVotes(qs.docs));
+          },
+          (err) => {
+            console.warn("Host choiceVotes listener error:", err);
           }
         );
 
@@ -275,9 +323,11 @@ export class FirebaseRoomSync {
 
       const playersCol = fs.collection(db, "rooms", roomCode, "players");
       const playersSnap = await fs.getDocs(playersCol);
-      const initialPlayers = sortPlayerDocs(playersSnap.docs);
-      if (!initialPlayers.some((n) => normalizePlayerKey(n) === playerKey)) {
+      const initialMeta = extractPlayerMeta(playersSnap.docs);
+      const initialPlayers = initialMeta.map((m) => m.name);
+      if (!initialMeta.some((m) => m.nameKey === playerKey)) {
         initialPlayers.push(cleanName);
+        initialMeta.push({ name: cleanName, nameKey: playerKey, isOwner: false, isLocal: false });
       }
 
       const rd = txResult.roomData;
@@ -286,9 +336,12 @@ export class FirebaseRoomSync {
         hostName: rd.ownerName,
         currentCardId: rd.currentCardId || null,
         activeCardNames: Array.isArray(rd.activeCardNames) ? rd.activeCardNames : [],
+        activeRenderMode: rd.activeRenderMode || "standard",
+        choiceRevealedCardKey: rd.choiceRevealedCardKey || "",
         cardIdx: rd.cardIdx || 0,
         deckLength: rd.deckLength || 60,
         players: initialPlayers,
+        playerMeta: initialMeta,
         activePlayerIdx: rd.activePlayerIdx || 0,
         showFollowUp: Boolean(rd.showFollowUp),
         showTwist: Boolean(rd.showTwist),
@@ -306,6 +359,8 @@ export class FirebaseRoomSync {
               hostName: d.ownerName,
               currentCardId: d.currentCardId || null,
               activeCardNames: Array.isArray(d.activeCardNames) ? d.activeCardNames : [],
+              activeRenderMode: d.activeRenderMode || "standard",
+              choiceRevealedCardKey: d.choiceRevealedCardKey || "",
               cardIdx: d.cardIdx || 0,
               deckLength: d.deckLength || 60,
               activePlayerIdx: d.activePlayerIdx || 0,
@@ -320,10 +375,20 @@ export class FirebaseRoomSync {
       this.unsubPlayers = fs.onSnapshot(
         playersCol,
         (qs) => {
-          const names = sortPlayerDocs(qs.docs);
-          if (this.onPlayersChange) this.onPlayersChange(names);
+          const metaList = extractPlayerMeta(qs.docs);
+          const names = metaList.map((m) => m.name);
+          if (this.onPlayersChange) this.onPlayersChange(names, metaList);
         },
         (err) => console.warn("Guest players listener error:", err)
+      );
+
+      const votesCol = fs.collection(db, "rooms", roomCode, "choiceVotes");
+      this.unsubVotes = fs.onSnapshot(
+        votesCol,
+        (qs) => {
+          if (this.onChoiceVotesChange) this.onChoiceVotesChange(groupChoiceVotes(qs.docs));
+        },
+        (err) => console.warn("Guest choiceVotes listener error:", err)
       );
 
       this.onStatusChange("guest_live", Math.max(1, initialPlayers.length - 1));
@@ -382,6 +447,8 @@ export class FirebaseRoomSync {
         cfg: snapshot.cfg,
         currentCardId: snapshot.currentCardId || null,
         activeCardNames: Array.isArray(snapshot.activeCardNames) ? snapshot.activeCardNames : [],
+        activeRenderMode: snapshot.activeRenderMode || "standard",
+        choiceRevealedCardKey: snapshot.choiceRevealedCardKey || "",
         cardIdx: snapshot.cardIdx || 0,
         deckLength: snapshot.deckLength || 60,
         activePlayerIdx: snapshot.activePlayerIdx || 0,
@@ -391,6 +458,31 @@ export class FirebaseRoomSync {
       });
     } catch (err) {
       console.warn("Firebase broadcastState error:", err);
+    }
+  }
+
+  async submitChoiceVote({ cardKey, playerName, choiceIdx }) {
+    if (this._startPromise) await this._startPromise;
+    if (!this.fb || !this.roomCode) return { ok: true, local: true };
+    const cleanName = String(playerName || "").trim();
+    const playerKey = normalizePlayerKey(cleanName);
+    if (!cardKey || !playerKey || typeof choiceIdx !== "number") return { ok: false };
+    const { db, uid, fs } = this.fb;
+    try {
+      const voteId = `${cardKey}__${playerKey}`;
+      const voteRef = fs.doc(db, "rooms", this.roomCode, "choiceVotes", voteId);
+      await fs.setDoc(voteRef, {
+        cardKey,
+        playerName: cleanName,
+        playerKey,
+        choiceIdx,
+        uid,
+        updatedAt: fs.serverTimestamp(),
+      });
+      return { ok: true };
+    } catch (err) {
+      console.warn("submitChoiceVote failed:", err);
+      return { ok: false, error: err };
     }
   }
 
@@ -596,6 +688,10 @@ export class PeerRoomSync {
         try { conn.send(msg); } catch {}
       }
     }
+  }
+
+  async submitChoiceVote() {
+    return { ok: true, local: true };
   }
 
   sendVoteToHost(votePayload) {

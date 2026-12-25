@@ -78,6 +78,10 @@ def build() -> None:
                 r.get("dynamic_mode") or "",
                 r.get("dynamic_text_en") or "",
                 r.get("dynamic_text_ar") or "",
+                r.get("choice_prompt_en") or "",
+                r.get("choice_prompt_ar") or "",
+                r.get("choice_options_en") or [],
+                r.get("choice_options_ar") or [],
             ]
         )
 

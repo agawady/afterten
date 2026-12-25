@@ -5,18 +5,19 @@
 
 ---
 
-## 1. Current Verified Live State (as of Dec 24, 2026)
+## 1. Current Verified Live State (as of Dec 25, 2026)
 
 | Metric | Value |
 | :--- | :--- |
-| **Live Production Questions** | **`12,705`** (EN + Light Modern Arabic `الفصحى الخفيفة العصرية`, 100% bilingual parity) |
-| **Global Mean Quality Score** | **`89.61 / 100`** (latest `13k` Pro wave avg **`94.19 / 100`**, strict `>= 92` floor) |
-| **Dynamic Player-Name Cards** | **`2,062`** (`predict1` 2+: **`778`**, `vs2` 3+: **`610`**, `spotlight2` 3+: **`322`**, `rank3` 4+: **`352`**) |
+| **Live Production Questions** | **`12,705`** (single-row multi-mode! EN + Light Modern Arabic `الفصحى الخفيفة العصرية`, 100% bilingual parity) |
+| **Global Mean Quality Score** | **`89.61 / 100`** (latest `choice_predict` Pro double-check: **`94.97`** quality / **`94.61`** balance / **`96.28`** Arabic!) |
+| **Interactive Dynamic Cards** | **`2,699`** (`predict1` 2+: **`1,415`**, `vs2` 3+: **`610`**, `spotlight2` 3+: **`322`**, `rank3` 4+: **`352`**) |
+| **Unified `choice_predict` Cards** | **`1,568`** (**ALL triple-mode** — zero duplicate rows! `T1: 331`, `T2: 316`, `T3: 281`, `T4: 333`, `T5: 307`) |
 | **Quarantined Silly/Off-Vibe Cards** | **`2,000`** isolated safely in local `data/quarantined_silly_questions.sqlite` (NOT live) |
 | **Unique Root Domains** | **`268`** |
-| **Web Bundle (`docs/data/questions.min.json`)** | `10,428,811` bytes (`?v=12705-13k`, `Cache-Control: no-cache`) |
-| **Invariants** | `json_leaks = 0`, `none_leaks = 0`, `esc_quote_leaks = 0`, `broken_placeholders = 0`, `cliche_leaks = 0`, `arabic_antipattern_leaks = 0` |
-| **Latest Git Milestone** | `wave_13k_familiarity_dilemmas` on `agawady/afterten` (`main`) |
+| **Web Bundle (`docs/data/questions.min.json`)** | `11,496,219` bytes (`?v=12705-choice`, `Cache-Control: no-cache`) |
+| **Invariants** | `json_leaks = 0`, `none_leaks = 0`, `esc_quote_leaks = 0`, `broken_placeholders = 0`, `broken_choice_cards = 0`, `cliche_leaks = 0`, `arabic_antipattern_leaks = 0` |
+| **Latest Git Milestone** | Unified `choice_predict` (secret Firestore voting + simultaneous auto-reveal) on `agawady/afterten` (`main`) |
 
 ### Live Breakdown by Boundary Tier
 | Tier | Slug | Count |
@@ -94,8 +95,8 @@
 | `docs/index.html` | 3-step room setup, multi-select `T1`–`T5`, `Player-Name Matchups` toggle, live room card stage, Players drawer, Mood Sliders drawer, Feedback modal, Tier 5 confirmation modal. |
 | `docs/css/styles.css` | Dark glassmorphic UI, RTL/LTR bilingual styling, tier accent colors, `.player-name-pill` highlights. |
 | `docs/js/config.js` | `BOUNDARY_META`, `SLIDER_META`, `PLAY_STYLES`, `PRESETS`, `CATEGORY_LABELS`, `RELATIONSHIP_LABELS`, `THEME_LABELS`, `MECHANIC_LABELS`, `DISLIKE_REASONS`, full EN/AR `I18N`. |
-| `docs/js/deckEngine.js` | **Efraimidis-Spirakis weighted random sampling without replacement** (high-fit cards stay strongly favored without locking into deterministic top-60), **3 strict buckets** (unseen → seen → disliked), **full Fisher-Yates shuffle**, **anti-clump spacing** (varies category, cluster, and avoids back-to-back dynamic cards), **dynamic player-count auto-gating** (`<3`: 0 dynamic, `3`: `vs2`/`spotlight2`, `4+`: adds `rank3`), deterministic `pickCardPlayerNames()`. |
-| `docs/js/roomSync.js` | **Firebase Cloud Firestore** real-time room sync (`ownerUid`, `ownerName`, atomic duplicate-name transactions, `activeCardNames` synced across all phones, `cfg.playerNamesMode` persisted) + PeerJS WebRTC / URL-hash seed fallback. |
+| `docs/js/deckEngine.js` | **Efraimidis-Spirakis weighted random sampling without replacement**, **3 strict buckets** (`unseen` → `seen` → `disliked`), 4 sub-pools (`choice`, `dyn`, `themed`, `uni`), weighted **`resolveCardRenderMode()`** (favors `choice_predict` at ~72% on triple-mode cards), **anti-clump spacing**, dynamic auto-gating (`<2`: none, `2`: `predict1`/`choice_predict`, `3`: adds `vs2`/`spotlight2`, `4+`: adds `rank3`). |
+| `docs/js/roomSync.js` | **Firebase Cloud Firestore** real-time room sync (`ownerUid`, atomic unique names, `activeCardNames`, `activeRenderMode`, `choiceRevealedCardKey`, **`choiceVotes` secret-voting listener + `submitChoiceVote()`**) + PeerJS WebRTC fallback. |
 | `docs/js/firebaseConfig.js` & `firebaseClient.js` | Firebase Spark `$0` project config (`afterten-app`) + Anonymous Auth + Arabic/English player key normalization. |
 | `docs/js/feedbackStore.js` | Records `👍`/`👎` (+ reason)/`⏭️` to Cloud Firestore `feedback/` AND browser `localStorage`; supports JSON/CSV export and 1-click GitHub Issue submission. |
 | `docs/js/app.js` | Full app state, persistent `afterten_seen_ids_v1` (`localStorage`, up to `10,000` IDs), 32-bit `cryptoSeed()`, endless deck auto-append (+40 unseen cards near end of deck), automatic `recalibrateLiveDeck()` when room crosses 3 or 4 players, **XSS-safe DOM rendering** of `{p1}`/`{p2}`/`{p3}` via `createTextNode` + `<span class="player-name-pill">`. |
@@ -115,7 +116,8 @@
 9. **Elite Top-Up to 9,000 (`+344`):** Two strict `>= 91/100` `Pro` rounds (`704` raw → `183` rejected = `34.3%`) with **dual-corpus ONNX dedupe** (vs live + quarantined) → `9,005` (`avg_q = 87.82`, `543` dynamic).
 10. **Elite Milestone to 10,000+ (`+1,114`):** `48` micro-themed `Pro` batches (`1,920` raw) → dual-corpus ONNX dedupe (`1,547`) → `31` `Pro` Editors (`376` rejected = `24.3%`!) → re-dedupe (`+1,114`, `new_avg_q = 93.43`) → **`10,119` live (`avg_q = 88.44`, `743` dynamic, all 5 tiers > `1,240`)**!
 11. **Elite Creative Wave to 11,235 (`+1,116`, strict `>= 92/100`):** `50` micro-themed `Pro` batches (`2,000` raw: `1,520` std + `480` dyn, incl. 1 classy adult-bold batch `t5_dyn_adult_bold`) → dual-corpus ONNX dedupe (`1,640`: blocked `283` live + `12` quarantined + `17` intra) → `33` `Pro` Editors (`27` APPROVE, `1,146` POLISH, **`467` REJECT = `28.5%`**) → second-pass dedupe (`+1,116`: `806` std + `310` dyn, `new_avg_q = 94.23`) → **`11,235` live (`avg_q = 89.01`, `1,053` dynamic, all 5 tiers `>= 1,417`, all 12 themes `>= 170`)**!
-12. **Wave 13k — Player-Familiarity (`predict1` 2+) & Non-Cliché Philosophical/Internet Dilemmas (`+1,470`, strict `>= 92/100`):** Added first-class **`predict1`** single-player mode (`2+` players auto-gating!) + `75` micro-themed `Pro` batches (`3,000` raw: `1,200` `predict1` familiarity + `400` mutual `multi` + `1,000` non-cliché philosophical/internet dilemmas + `400` `predict1` dilemma hybrids) → dual-corpus ONNX dedupe (`2,388`: blocked `324` live + `15` quarantined + `172` intra) → `48` `Pro` Editors (`18` APPROVE, `1,532` POLISH, **`838` REJECT = `35.1%`**) → second-pass dedupe (`+1,470`: `605` `predict1_fam` + `173` `phil_pred1` + `231` `mutual_fam` + `461` `phil_std`, `new_avg_q = 94.19`) → **`12,705` live (`avg_q = 89.61`, `2,062` dynamic [`778` `predict1`], all 5 tiers `>= 1,697`, all 12 themes `>= 181`)**!
+12. **Wave 13k — Player-Familiarity (`predict1` 2+) & Non-Cliché Philosophical/Internet Dilemmas (`+1,470`, strict `>= 92/100`):** Added first-class **`predict1`** single-player mode (`2+` players auto-gating!) + `75` micro-themed `Pro` batches (`3,000` raw) → dual-corpus ONNX dedupe (`2,388`) → `48` `Pro` Editors (`838` REJECT = `35.1%`) → second-pass dedupe (`+1,470`, `new_avg_q = 94.19`) → **`12,705` live (`avg_q = 89.61`, `2,062` dynamic [`778` `predict1`])**!
+13. **Unified Multi-Mode **"Guess My Choice" (`choice_predict`)** Enrichment (`1,568` triple-mode rows, `0` duplicates!):** Migrated 4 columns (`choice_prompt_en/ar`, `choice_options_en/ar`) on `questions` + added Firestore `rooms/{code}/choiceVotes` secret-voting & simultaneous auto-reveal UI + weighted `resolveCardRenderMode()` (~71.5% `choice_predict`). Enriched `1,978` top candidates via `40` `Pro` Designers (`1,682` eligible) → independent `34` `Pro` Editors (`>= 92/100`, `66` REJECT) → **`1,568` triple-mode cards live** (`660` `predict1` + `637` `std→predict1` + `271` `multi`; **`choice_q = 94.97`, `balance = 94.61`, `arabic = 96.28`**; live `predict1 = 1,415`, total dynamic = **`2,699`**)!
 
 ---
 
