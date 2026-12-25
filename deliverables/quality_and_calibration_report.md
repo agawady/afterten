@@ -7,8 +7,8 @@
 - **Production Unique Root Domains:** `268`
 - **Bilingual Parity (EN + Light Modern MSA AR):** `100.0%`
 - **Theme Sprinkle Split:** `26.45%` themed (`3,361`) / `73.55%` pure universal
-- **Read-Aloud Conciseness (<= 28 words EN):** `99.81%`
-- **Max Framing Template Share:** `3.03%` (limit <= 2.0%)
+- **Read-Aloud Conciseness (<= 28 words EN):** `99.99%`
+- **Max Framing Template Share:** `2.959%` (limit <= 2.0%)
 - **Min Slider Quintile Share (across all 45 quintiles):** `5.44%` (limit >= 10.0%)
 
 ### Quantitative Acceptance Gates
@@ -183,26 +183,26 @@
 
 | # | Lang | Preset | Deck | Unique Clusters | Leaks | Avg Words | Avg Quality | Sample Question |
 | -: | :---: | :--- | -: | -: | -: | -: | -: | :--- |
-| 1 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 17.0 | 91.3 | If you could steal one small hotel luxury for your home forever, which one moves in first? |
-| 2 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 17.0 | 90.0 | Leave every phone by the front door for one evening—which forgotten cozy habit bounces back fir |
-| 3 | `en` | Casual Friends Movie & Travel Night (Tier 2-3 + Theme Sprinkle) | 40 | 40 | 0 | 18.1 | 91.2 | Holding a big surprise for three full weeks, who stays completely silent, who accidentally drop |
-| 4 | `en` | Lively Debate & Hot-Take Dinner Party (Tier 2-3) | 40 | 40 | 0 | 18.4 | 90.2 | On a group trip, the friend with the tightest budget swerves the shared rental car to dodge a c |
-| 5 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 15.8 | 88.4 | Which of your choices do you suspect has zero free will behind it? |
-| 6 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 14.8 | 88.2 | Who in this circle belongs in the Hall of Fame for terrible decisions—and what goes on their pl |
-| 7 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 14.9 | 90.7 | Are you using humor to connect, or to deflect? |
-| 8 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 17.7 | 92.7 | Who jokes about their own insecurities before anyone else gets the chance, just to keep the sti |
-| 9 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 16.9 | 89.1 | If two couples who are close friends agreed to a swap, what's the number one rule to prevent a  |
-| 10 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 19.6 | 91.9 | Who here cracks first and checks an unlocked phone left on the table "just to turn off the alar |
-| 11 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 17.2 | 90.9 | What weird topic do you constantly find yourself explaining to confused people? |
-| 12 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 16.8 | 89.5 | Trusting one friend's weird movie recommendation blindly, who delivers a surprise gem that ling |
-| 13 | `en` | Casual Friends Movie & Travel Night (Tier 2-3 + Theme Sprinkle) | 40 | 40 | 0 | 18.5 | 92.5 | Who hides the funniest gap between how composed they seem to strangers and who they are after m |
-| 14 | `en` | Lively Debate & Hot-Take Dinner Party (Tier 2-3) | 40 | 40 | 0 | 19.2 | 91.9 | Which toxic trait is harder to tolerate: a short fuse or paper-thin skin? |
-| 15 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 16.6 | 89.5 | Do you pull an oblivious friend aside when they are embarrassing themselves, or let them learn  |
-| 16 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 15.9 | 88.0 | Dessert hits a peaceful table — who accidentally drops the one forbidden topic and watches ever |
+| 1 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 16.6 | 91.3 | If you could steal one small hotel luxury for your home forever, which one moves in first? |
+| 2 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 16.6 | 90.0 | Leave every phone by the front door for one evening—which forgotten cozy habit bounces back fir |
+| 3 | `en` | Casual Friends Movie & Travel Night (Tier 2-3 + Theme Sprinkle) | 40 | 40 | 0 | 17.1 | 91.2 | Who can keep a surprise secret, who drops hints, and who spills it right away? |
+| 4 | `en` | Lively Debate & Hot-Take Dinner Party (Tier 2-3) | 40 | 40 | 0 | 16.6 | 90.2 | If the friend with the tightest budget damages a shared rental car, should everyone split the c |
+| 5 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 15.4 | 88.4 | Which of your choices do you suspect has zero free will behind it? |
+| 6 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 14.7 | 88.2 | Who in this circle belongs in the Hall of Fame for terrible decisions—and what goes on their pl |
+| 7 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 14.8 | 90.7 | Are you using humor to connect, or to deflect? |
+| 8 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 17.6 | 92.7 | Who jokes about their own insecurities before anyone else gets the chance, just to keep the sti |
+| 9 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 15.6 | 89.1 | If two couples who are close friends agreed to a swap, what's the number one rule to prevent a  |
+| 10 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 17.1 | 91.9 | Who here cracks first and checks an unlocked phone left on the table "just to turn off the alar |
+| 11 | `en` | Office Lunch (5 Coworkers — Tier 1 Safe) | 40 | 40 | 0 | 16.4 | 90.9 | What weird topic do you constantly find yourself explaining to confused people? |
+| 12 | `en` | First-Time Strangers Mixer (Tier 1 Universal) | 40 | 40 | 0 | 16.6 | 89.5 | Trusting one friend's weird movie recommendation blindly, who delivers a surprise gem that ling |
+| 13 | `en` | Casual Friends Movie & Travel Night (Tier 2-3 + Theme Sprinkle) | 40 | 40 | 0 | 17.4 | 92.5 | Who hides the funniest gap between how composed they seem to strangers and who they are after m |
+| 14 | `en` | Lively Debate & Hot-Take Dinner Party (Tier 2-3) | 40 | 40 | 0 | 17.8 | 91.9 | Which toxic trait is harder to tolerate: a short fuse or paper-thin skin? |
+| 15 | `en` | Intellectual Salon & Curiosity Night (Tier 1-3) | 40 | 40 | 0 | 15.4 | 89.5 | Do you pull an oblivious friend aside when they are embarrassing themselves, or let them learn  |
+| 16 | `en` | Group Roast & Chaos Game Night (Tier 2-4) | 40 | 40 | 0 | 15.2 | 88.0 | Dessert hits a peaceful table — who accidentally drops the one forbidden topic and watches ever |
 | 17 | `en` | 2 AM Deep Vulnerability Circle (Tier 3-4) | 40 | 40 | 0 | 16.1 | 92.2 | In whose version of the story are you undeniably the villain—and why? |
-| 18 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 18.1 | 92.4 | How do you hide running on empty: burying yourself in errands, or becoming the funniest person  |
-| 19 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 17.6 | 90.2 | What wildly popular sexual position do you secretly despise? |
-| 20 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 18.0 | 91.3 | Splitting a wildly overpriced dinner nobody wants to confront, who counts every fry silently, o |
+| 18 | `en` | Couples Date Night Chemistry & Honesty (Tier 2-4) | 40 | 40 | 0 | 17.9 | 92.4 | How do you hide running on empty: burying yourself in errands, or becoming the funniest person  |
+| 19 | `en` | Lifelong Best Friends — Maximum Unfiltered Mode (Tier 5) | 40 | 40 | 0 | 16.6 | 90.2 | What wildly popular sexual position do you secretly despise? |
+| 20 | `en` | No-Limits Late-Night Chaos & Dark Humor (Tier 4-5) | 40 | 40 | 0 | 16.8 | 91.3 | When a huge dinner bill arrives, who counts every item, overpays out of pride, or blames a froz |
 
 ## 8. Bilingual Sample Anchor Showcase (EN + Light Modern Conversational Arabic Side-by-Side)
 
@@ -213,12 +213,12 @@
 | `tier_1_universal_safe` | During a dead-silent exam, assembly, or serious speech, what tiny thing triggered the hardest suppressed laugh of your life? | في عزّ صمت امتحان أو طابور أو كلمة جادة، ما الموقف البسيط الذي سبّب لك أصعب ضحكة مكتومة في حياتك؟ | 97 / 97 |
 | `tier_1_universal_safe` | What legendary homemade remedy did your family or grandparents swear could cure literally anything? | ما الوصفة المنزلية الأسطورية التي كان أهلك أو أجدادك يقسمون أنها تشفي من كل شيء حرفياً؟ | 97 / 97 |
 | `tier_2_casual_candid` | Standing inside an empty street parking spot to hold it for a friend two minutes away: smart loyalty, or breaking an unwritten rule? | أن تقف بنفسك في موقف سيارات فارغ بالشارع لحجزه لصديق قادم بعد دقيقتين: وفاء وذكاء، أم مخالفة لقانون الشارع غير المكتوب؟ | 97 / 98 |
-| `tier_2_casual_candid` | You discover a peaceful, nearly empty café barely surviving. Does posting it online support the owner, or ruin the calm you love? | لو اكتشفت مقهى هادئاً وشبه فارغ بالكاد يغطي مصاريفه: هل نشره على مواقع التواصل دعم لصاحبه، أم تدمير للهدوء الذي تحبه فيه؟ | 97 / 98 |
+| `tier_2_casual_candid` | You discover a peaceful, nearly empty café barely surviving. Does posting it online support the owner, or ruin the calm you love? | لو اكتشفت مقهى هادئاً وشبه فارغ بالكاد يغطي مصاريفه، هل تنشره لتساعد صاحبه أم تخفيه لتحافظ على هدوئه؟ | 97 / 98 |
 | `tier_3_bold_personal` | What's one genuine strength someone here clearly has that they still refuse to fully believe about themselves? | ما الصفة الجميلة الواضحة في أحد الحاضرين والتي يرفض هو نفسه أن يصدقها تماماً؟ | 99 / 97 |
 | `tier_3_bold_personal` | Forced to improvise the same flimsy excuse together on the spot, who ruins everything with one unrequested bonus detail? | لو اضطر اثنان منا لتغطية العذر المرتجل نفسه دون تحضير، مَن يزيد الطين بلّة بتفصيلة إضافية لم يتفقا عليها؟ | 97 / 98 |
-| `tier_4_spicy_deep` | What ordinary moment first showed you that a parent was genuinely scared—not calmly in control like you always assumed? | أي موقف عادي كشف لك لأول مرة أن أحد والديك كان خائفًا فعلًا، لا متماسكًا كما كنت تظن دائمًا؟ | 98 / 98 |
+| `tier_4_spicy_deep` | What ordinary moment first showed you that a parent was genuinely scared—not calmly in control like you always assumed? | أي موقف عادي جعلك ترى لأول مرة أن أحد والديك خائف فعلاً، وليس قوياً ومتماسكاً كما كنت تظن؟ | 98 / 98 |
 | `tier_4_spicy_deep` | If a crowded room starts subtly making you feel small, who pushes back first, who leaves with you, and who checks on you afterward? | لو بدأ مجلس مزدحم في التقليل منك بتلميح بارد، من يرد عنك أولًا، ومن يغادر معك، ومن يطمئن عليك لاحقًا؟ | 98 / 98 |
-| `tier_5_no_limits` | If you could keep just one ten-second voice clip of someone you love forever: their laugh, serious advice, or annoyed muttering while hunting for keys? | لو استطعت أن تحفظ للأبد مقطعاً صوتياً واحداً مدته عشر ثوانٍ لشخص تحبه: ضحكته، أم نصيحته الجادة، أم تذمّره العادي وهو يبحث عن مفاتيحه؟ | 98 / 98 |
+| `tier_5_no_limits` | Which 10-second clip of someone you love would you keep: their laugh, advice, or daily muttering? | لو حفظت تسجيلاً من عشر ثوانٍ لشخص تحبه، ماذا تختار: ضحكته، نصيحته، أم تذمّره وهو يبحث عن مفاتيحه؟ | 98 / 98 |
 | `tier_5_no_limits` | Which awful family story do you always tell for cheap laughs, knowing the room would freeze if you skipped the joke? | ما القصة العائلية الصعبة التي ترويها دائماً بأسلوب ساخر لإضحاك الناس، وأنت تعلم أن الجو سيتغيّر تماماً لو حكيتها بجدية؟ | 98 / 97 |
 
 ### Slider Calibration Ladders (~10, ~30, ~50, ~70, ~90)
@@ -227,8 +227,8 @@
 
 | Target | Actual | English (`text_en`) | Light Modern Arabic (`text_ar`) |
 | ---: | ---: | :--- | :--- |
-| ~10 | 10 | Which dumb impulse buy is still judging you from across your room, and what delusion sold you on it? | ما الشيء التافه الذي اشتريته باندفاع وما زال يحدّق بك بلوم من زاوية غرفتك، وبأي وهم أقنعت نفسك بشرائه؟ |
-| ~30 | 30 | Getting a one-word reply that just says "Ok." with a period — harmless punctuation or instant cause for an internal investigation? | تلقّي ردّ من كلمة واحدة تنتهي بنقطة حاسمة مثل "تمام.": مجرّد علامة ترقيم عادية أم سبب كافٍ لبدء التحقيق؟ |
+| ~10 | 10 | Which dumb impulse buy is still judging you from across your room, and what delusion sold you on it? | ما أسخف شيء اشتريته بتهوّر وما زال مرمياً في غرفتك بلا فائدة، ولماذا أقنعت نفسك بشرائه وقتها؟ |
+| ~30 | 30 | Getting a one-word reply that just says "Ok." with a period — harmless punctuation or instant cause for an internal investigation? | حين يصلك ردّ من كلمة واحدة مع نقطة مثل «تمام.»: ترقيم عادي أم سبب كافٍ لتبدأ الشكوك؟ |
 | ~50 | 50 | Years from now, when relatives clear out your place, which completely innocent object will be hardest to explain away? | بعد عمر طويل، حين يفرّغ أقاربك أغراض بيتك، ما الغرض البريء تماماً الذي سيحتاج أطول تبرير حتى لا يسيئوا الظن بك؟ |
 | ~70 | 70 | Freeze your finances, status, and career right where they stand today for the rest of your life—instant relief, quiet panic, or grief? | لو تجمّد وضعك المالي ومكانتك ومسارك المهني اليوم مدى الحياة، هل ستشعر بارتياح فوري أم بقلق صامت أم بحزن؟ |
 | ~90 | 90 | Once nobody left alive remembers the sound of your laugh, does vanishing completely from human memory frighten you—or oddly set you free? | حين لا يبقى حيٌّ واحد يتذكّر صوت ضحكتك، هل يخيفك أن تختفي تمامًا من ذاكرة البشر أم يمنحك ذلك حرية غريبة؟ |
@@ -247,9 +247,9 @@
 
 | Target | Actual | English (`text_en`) | Light Modern Arabic (`text_ar`) |
 | ---: | ---: | :--- | :--- |
-| ~10 | 10 | When you carry fresh warm bread home in a paper bag, how do you justify the mysteriously missing crispy corner? | عندما تعود إلى البيت بكيس خبز طازج ودافئ، كيف تبرّر اختفاء طرفه المقرمش قبل أن تفتح الباب؟ |
+| ~10 | 10 | Do you ever eat part of the fresh bread on the way home before anyone sees it? | هل تأكل جزءاً من الخبز الطازج في الطريق للبيت قبل أن يصل؟ |
 | ~30 | 30 | If you could bottle one absurdly specific smell from childhood to open on rough days, what's inside the jar? | لو استطعت حفظ رائحة واحدة محددة جداً من طفولتك في زجاجة تفتحها في الأيام الصعبة، فماذا تضع فيها؟ |
-| ~50 | 50 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل شعرت يوماً بنشوة خفية عندما امتلكت أفضلية أو سلطة صغيرة على شخص يتعالى عليك عادةً، ولو لدقيقة؟ |
+| ~50 | 50 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل استمتعت في سرك يوماً حين صار بيدك قرار أو ميزة صغيرة على شخص يتعالى عليك؟ |
 | ~70 | 70 | Keeping the peace at home hides half a personality—what side vanishes completely around family? | حفظ الهدوء في البيت يخفي نصف الشخصية أحياناً؛ أي جانب يختفي تماماً أمام العائلة؟ |
 | ~90 | 90 | Looking squarely at your own history, in whose memory are you probably the unfair villain—and do they have a solid case? | حين تراجع مواقفك السابقة بصراحة، في ذاكرة مَن قد تكون أنت الطرف الظالم، وهل معه حق فعلاً؟ |
 
@@ -257,10 +257,10 @@
 
 | Target | Actual | English (`text_en`) | Light Modern Arabic (`text_ar`) |
 | ---: | ---: | :--- | :--- |
-| ~10 | 10 | Which ridiculous free favor do people shamelessly expect just because of your job? | ما الخدمة المجانية السخيفة التي يتوقعها الناس منك بلا خجل لمجرد وظيفتك؟ |
+| ~10 | 10 | Which ridiculous free favor do people shamelessly expect just because of your job? | ما الخدمة المجانية السخيفة التي يطلبها الناس منك بلا خجل بسبب وظيفتك فقط؟ |
 | ~30 | 30 | Would you rather die having sampled every experience on earth or having achieved absolute mastery in just one craft? | هل تفضل أن تموت وقد جربت كل شيء في هذه الدنيا، أم وقد أتقنت حرفة واحدة فقط حدّ الكمال؟ |
-| ~50 | 50 | What kind of compliment makes someone change the subject immediately because they still can't quite believe it? | أي نوع من المديح يجعل الشخص يغيّر الموضوع فوراً لأنه لا يصدّقه بالكامل بعد؟ |
-| ~70 | 70 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل شعرت يوماً بنشوة خفية عندما امتلكت أفضلية أو سلطة صغيرة على شخص يتعالى عليك عادةً، ولو لدقيقة؟ |
+| ~50 | 50 | What kind of compliment makes someone change the subject immediately because they still can't quite believe it? | أي نوع من المديح يجعل الشخص يغيّر الموضوع فوراً لأنه يصعب تصديقه فعلاً؟ |
+| ~70 | 70 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل استمتعت في سرك يوماً حين صار بيدك قرار أو ميزة صغيرة على شخص يتعالى عليك؟ |
 | ~90 | 90 | Which awful family story do you always tell for cheap laughs, knowing the room would freeze if you skipped the joke? | ما القصة العائلية الصعبة التي ترويها دائماً بأسلوب ساخر لإضحاك الناس، وأنت تعلم أن الجو سيتغيّر تماماً لو حكيتها بجدية؟ |
 
 #### `score_spice_unfiltered`
@@ -268,10 +268,10 @@
 | Target | Actual | English (`text_en`) | Light Modern Arabic (`text_ar`) |
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | Would you rather live right next door to your family or get free first-class flights to visit them? | هل تفضل أن تسكن في البيت المجاور لعائلتك، أم تحصل على رحلات درجة أولى مجانية لزيارتهم؟ |
-| ~30 | 30 | Which family member would leak your biggest secret before you even pulled out of the driveway? | من في عائلتك سيفشي أكبر أسرارك قبل أن تغادر سيارتك باب البيت حتى؟ |
-| ~50 | 50 | Should everyone just assume that telling a partnered friend a secret means telling their partner too? | هل يجب أن نفترض تلقائياً أن أي سر نحكيه لصديق مرتبط سيصل حتماً إلى شريك حياته؟ |
-| ~70 | 70 | Whose memory still casts you as the unforgivable villain — and if their version played out loud tonight, would you still defend yours? | في ذاكرة مَن ما زلت الشخص السيئ الذي لا يُغفر له؟ ولو سمعنا روايته بصوت عالٍ الليلة، هل كنت ستدافع عن روايتك؟ |
-| ~90 | 90 | What essential truth about who you really are will you let your parents die never knowing, because explaining costs too much? | ما الحقيقة الجوهرية عن شخصيتك الحقيقية التي ستترك والديك يرحلان دون معرفتها، لأن شرحها سيكلفك الكثير؟ |
+| ~30 | 30 | Which family member would leak your biggest secret before you even pulled out of the driveway? | من في عائلتك سيفشي أكبر سر لك قبل أن تخرج من باب البيت حتى؟ |
+| ~50 | 50 | Should everyone just assume that telling a partnered friend a secret means telling their partner too? | هل طبيعي أن نفترض أن أي سر نحكيه لصديق مرتبط سيصل إلى شريك حياته؟ |
+| ~70 | 70 | Whose memory still casts you as the unforgivable villain — and if their version played out loud tonight, would you still defend yours? | في ذاكرة مَن ما زلت الشخص السيئ الذي لا يُغفر له؟ ولو سمعنا قصته الليلة، هل كنت ستدافع عن قصتك؟ |
+| ~90 | 90 | What essential truth about who you really are will you let your parents die never knowing, because explaining costs too much? | ما الحقيقة المهمة عنك التي قد يرحل والداك دون أن يعرفاها أبداً، لأن شرحها أصعب مما تحتمل؟ |
 
 #### `score_familiarity_req`
 
@@ -279,7 +279,7 @@
 | ---: | ---: | :--- | :--- |
 | ~10 | 10 | What is the pettiest or most ruthless betrayal you have ever pulled off in a game with friends? | ما أتفه أو أقسى خيانة نفّذتها يوماً في لعبة مع أصدقائك؟ |
 | ~30 | 30 | Who in this room replies to a group chat fastest — and who takes three business days? | من بيننا الأسرع في الرد على رسائل المجموعة — ومن يختفي لأيام ثم يظهر فجأة؟ |
-| ~50 | 50 | Once your sharpest temper clearly echoes a parent under stress, at what exact age does pointing backward become a lazy excuse? | حين يشبه غضبك وقت الضغط طريقة أحد والديك تماماً، في أي عمر بالضبط يتحوّل لوم الماضي والتربية إلى عذر كسول؟ |
+| ~50 | 50 | When your habits resemble your parents', at what age does blaming your upbringing stop being an excuse? | حين تشبه عصبيتك طريقة والديك، في أي عمر يتوقف لوم التربية عن كونه عذراً مقبولاً؟ |
 | ~70 | 70 | Why does reinventing yourself so often get labeled selfish by the exact people who benefited from you staying predictable? | لماذا يصفك بالأنانية تحديداً الأشخاص الذين كانوا يستفيدون من بقائك كما اعتادوا عليك؟ |
 | ~90 | 90 | Be honest: do your parents actually respect the life you have built? | بصراحة: هل يحترم والداك فعلاً الحياة التي بنيتها لنفسك؟ |
 
@@ -291,7 +291,7 @@
 | ~30 | 30 | Filmed charity often feels performative, yet it inspires far more giving — so does bragging that feeds people beat quiet modesty that hides? | العمل الخيري المصوّر يبدو أحيانًا استعراضًا، لكنه يدفع كثيرين للمساعدة؛ فهل التباهي الذي يطعم محتاجًا أفضل من الكتمان الذي لا يُلهم أحدًا؟ |
 | ~50 | 50 | Disguising real softness as dry logic, who shows deep care through practical advice to avoid sounding sentimental? | من يغلّف مشاعره الدافئة بعبارات عملية أو منطقية، كي يهتم بمن يحب دون أن يبدو عاطفياً أكثر من اللازم؟ |
 | ~70 | 70 | Trust three people here with an explosive secret—who's the vault, who's in the middle, and who hints at it over dinner? | لو ائتمنتم ثلاثة على سر خطير، من أكثرهم أماناً، ومن سيلمّح إليه بالخطأ وسط عشاء عادي؟ |
-| ~90 | 90 | Decoy food tins broke kids' hearts everywhere: which cookie tin or fridge tub betrayed you hardest growing up? | كل بيت كان فيه علبة مخادعة مثل علبة البسكويت المليئة بالإبر والخيوط: أي علبة كسرت قلبك الجائع أكثر من غيرها؟ |
+| ~90 | 90 | Decoy food tins broke kids' hearts everywhere: which cookie tin or fridge tub betrayed you hardest growing up? | كل بيت فيه علبة طعام تخدعك بمحتواها، أي علبة كانت أكثر خيبة أمل لك في الطفولة؟ |
 
 #### `score_controversy`
 
@@ -301,14 +301,14 @@
 | ~30 | 30 | Would you rather have to read aloud every word you see or sing everything you say out loud? | أيهما أهون عليك: أن تقرأ بصوت عالٍ كل كلمة تقع عليها عينك، أم أن تغنّي كل كلمة تقولها؟ |
 | ~50 | 50 | Which daily habit do you swear actually keeps you young, and which wellness trend is total snake oil? | ما العادة اليومية التي تحلف أنها تحافظ على شبابك فعلاً، وما موضة الصحة التي تراها مجرد وهم واحتيال؟ |
 | ~70 | 70 | Whose version of a past fallout paints you as the undisputed villain, and where are they uncomfortably right? | في حكاية خلاف قديم، من الشخص الذي يراك الشرير فيها، وفي أي نقطة تحديداً معه حق يزعجك الاعتراف به؟ |
-| ~90 | 90 | Is it actually immoral to slip a bribe that moves someone you love up a broken medical list ahead of a poorer stranger? | هل من غير الأخلاقي فعلاً أن تدفع رشوة لتقديم شخص تحبه في قائمة انتظار طبية فاسدة على حساب غريب أفقر؟ |
+| ~90 | 90 | Is it actually immoral to slip a bribe that moves someone you love up a broken medical list ahead of a poorer stranger? | هل تعتبره خطأً أخلاقياً فعلاً أن تدفع رشوة لتقدّم شخصاً تحبه في دور العلاج على حساب شخص آخر أفقر منه؟ |
 
 #### `score_energy_pace`
 
 | Target | Actual | English (`text_en`) | Light Modern Arabic (`text_ar`) |
 | ---: | ---: | :--- | :--- |
-| ~10 | 10 | What part of being human makes you doubt we are really just meat and brain chemistry? | ما الشيء في طبيعتنا البشرية الذي يجعلك تشك أننا مجرد لحم وكيمياء دماغ؟ |
+| ~10 | 10 | What part of being human makes you doubt we are really just meat and brain chemistry? | ما الشيء فينا كبشر الذي يجعلك تشعر أننا أكثر من مجرد جسد وتفاعلات في الدماغ؟ |
 | ~30 | 30 | What quiet moment made you respect a close friend on a completely deeper level? | ما الموقف البسيط الذي ضاعف احترامك لصديق مقرب فجأة؟ |
-| ~50 | 50 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل شعرت يوماً بنشوة خفية عندما امتلكت أفضلية أو سلطة صغيرة على شخص يتعالى عليك عادةً، ولو لدقيقة؟ |
+| ~50 | 50 | Have you ever secretly enjoyed having a small edge or power over someone who usually looks down on you—even for a minute? | هل استمتعت في سرك يوماً حين صار بيدك قرار أو ميزة صغيرة على شخص يتعالى عليك؟ |
 | ~70 | 70 | If someone mocked your warning earlier and now walks straight into that exact disaster, do you stop them a second time? | لو استهزأ شخص بنصيحتك مرة ثم رأيته يمشي مباشرة نحو نفس الورطة التي حذّرته منها، هل ستوقفه للمرة الثانية؟ |
 | ~90 | 90 | Give three people here 24 hours of zero consequences—who goes wildest and who still stops at red lights at 3 AM? | لو اختفت العواقب ٢٤ ساعة فقط، من يشعل أكبر فوضى ومن يبقى واقفاً عند الإشارة الحمراء الساعة الثالثة فجراً؟ |

@@ -15,7 +15,7 @@ import {
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=12705-choice3";
+} from "./deckEngine.js?v=12705-clean";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -1772,8 +1772,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=12705-choice"),
-      fetch("data/taxonomy.json?v=12705-choice"),
+      fetch("data/questions.min.json?v=12705-clean"),
+      fetch("data/taxonomy.json?v=12705-clean"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();

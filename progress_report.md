@@ -2,8 +2,8 @@
 
 - **Last Updated:** 2026-12-25
 - **Live Site:** `https://afterten.web.app/` (verified `HTTP 200`, `Cache-Control: no-cache`, `0` console / network errors)
-- **Live Production Count:** **`12,705`** (single-row multi-mode, 100% EN + Light Modern Arabic parity)
-- **Global Mean `quality_score`:** **`89.61 / 100`** (latest `choice_predict` Pro double-check: **`94.97`** quality / **`94.61`** balance / **`96.28`** Arabic)
+- **Live Production Count:** **`12,705`** (single-row multi-mode, 100% EN + simplified Light Modern Arabic — **`8,551` cards polished in full-corpus sweep!**)
+- **Global Mean `quality_score`:** **`89.61 / 100`** (avg words EN `16.75 → 16.18` · AR `15.12 → 14.28`)
 - **Dynamic Player-Name Cards:** **`2,699`** (`predict1` 2+: `1,415` · `vs2` 3+: `610` · `spotlight2` 3+: `322` · `rank3` 4+: `352`)
 - **Unified `choice_predict` Secret-Vote Cards:** **`1,568`** (**ALL triple-mode**, `0` duplicate rows! `T1: 331` · `T2: 316` · `T3: 281` · `T4: 333` · `T5: 307`)
 - **Quarantined Silly Cards (local side DB):** **`2,000`** (`data/quarantined_silly_questions.sqlite`, NOT live)
