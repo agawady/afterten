@@ -15,7 +15,7 @@ import {
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=12705-clean";
+} from "./deckEngine.js?v=12705-ux2";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -27,7 +27,73 @@ import {
 
 const PLAYER_NAME_STORAGE_KEY = "afterten_player_name_v1";
 const SEEN_IDS_STORAGE_KEY = "afterten_seen_ids_v1";
+const ACTIVE_ROOM_STORAGE_KEY = "afterten_active_room_v1";
+const LANG_STORAGE_KEY = "afterten_lang_v1";
+const ACTIVE_ROOM_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const MAX_SEEN_IDS = 10000;
+
+function getSavedLang() {
+  try {
+    const v = localStorage.getItem(LANG_STORAGE_KEY);
+    return v === "ar" ? "ar" : "en";
+  } catch {
+    return "en";
+  }
+}
+
+function saveLang(lang) {
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, lang === "ar" ? "ar" : "en");
+  } catch {}
+}
+
+function loadActiveSession() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY) || "null");
+    if (!raw || !raw.code || !raw.savedAt) return null;
+    if (Date.now() - Number(raw.savedAt) > ACTIVE_ROOM_TTL_MS) {
+      localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+      return null;
+    }
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+function saveActiveSession() {
+  const r = state.room;
+  if (!r || !r.active || !r.code) return;
+  try {
+    const cur = r.deck[r.cardIdx];
+    const snap = {
+      code: r.code,
+      isHost: Boolean(r.isHost),
+      myName: r.myName || "",
+      ownerName: r.ownerName || "",
+      cfg: r.cfg,
+      cardIdx: r.cardIdx,
+      currentCardId: cur ? cur.id : null,
+      activeCardNames: Array.isArray(r.activeCardNames) ? r.activeCardNames : [],
+      activeRenderMode: r.activeRenderMode || "standard",
+      choiceRevealedCardKey: r.choiceRevealedCardKey || "",
+      deckIds: r.deck.slice(0, 80).map((q) => q.id),
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(snap));
+  } catch {}
+}
+
+function clearActiveSession(cleanUrl = true) {
+  try {
+    localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+  } catch {}
+  if (cleanUrl) {
+    try {
+      window.history.replaceState(null, "", window.location.pathname);
+    } catch {}
+  }
+}
 
 function cryptoSeed() {
   try {
@@ -95,9 +161,11 @@ function savePlayerName(name) {
 }
 
 const state = {
-  lang: "en",
+  lang: getSavedLang(),
   view: "home", // home | create | join | room
   advancedOpen: false,
+  leaveConfirmPending: false,
+  resumeDismissed: false,
   engine: null,
   taxonomy: {},
   feedback: new FeedbackStore(),
@@ -127,6 +195,8 @@ const state = {
     cfg: null,
     deck: [],
     cardIdx: 0,
+    displayCardIdx: 0,
+    displayDeckLength: 60,
     players: [],
     playerMeta: [],
     activePlayerIdx: 0,
@@ -293,6 +363,11 @@ function applyHostSnapshot(p) {
   }
   if (p.hostName) r.ownerName = p.hostName;
   if (typeof p.activePlayerIdx === "number") r.activePlayerIdx = p.activePlayerIdx;
+  if (typeof p.cardIdx === "number") r.displayCardIdx = p.cardIdx;
+  if (typeof p.deckLength === "number" && p.deckLength > 0) r.displayDeckLength = p.deckLength;
+  if (p.choiceVotesByCard && typeof p.choiceVotesByCard === "object") {
+    r.choiceVotesByCard = p.choiceVotesByCard;
+  }
 
   // Authoritative card sync via currentCardId so everyone sees the exact same card instantly
   let nextIdx = typeof p.cardIdx === "number" ? p.cardIdx : r.cardIdx;
@@ -316,6 +391,7 @@ function applyHostSnapshot(p) {
   if (typeof p.showFollowUp === "boolean") r.showFollowUp = p.showFollowUp;
   if (typeof p.showTwist === "boolean") r.showTwist = p.showTwist;
 
+  saveActiveSession();
   renderRoomView();
 }
 
@@ -432,7 +508,9 @@ function renderStaticI18n() {
   $("copyInviteLabel").textContent = t("copyInviteBtn");
   $("playersBtnLabel").textContent = t("playersBtn");
   $("slidersDrawerLabel").textContent = t("slidersDrawerBtn");
-  $("leaveRoomLabel").textContent = t("leaveRoomBtn");
+  if ($("liveSlidersHeading")) $("liveSlidersHeading").textContent = t("liveSlidersHeading");
+  $("leaveRoomLabel").textContent = state.leaveConfirmPending ? t("confirmLeaveBtn") : t("leaveRoomBtn");
+  $("leaveRoomBtn").classList.toggle("btn-confirm-danger", state.leaveConfirmPending);
   $("playersTitle").textContent = t("playersTitle");
   $("hotSeatHint").textContent = t("hotSeatHint");
   $("addPlayerInput").placeholder = t("addPlayerPlaceholder");
@@ -467,10 +545,25 @@ function renderFeedbackBadge() {
   $("feedbackBadge").textContent = String(state.feedback.getStats().total);
 }
 
+function renderHomeResumeBanner() {
+  const banner = $("resumeRoomBanner");
+  if (!banner) return;
+  const saved = loadActiveSession();
+  if (!saved || state.resumeDismissed || state.room.active) {
+    banner.classList.add("hidden");
+    return;
+  }
+  $("resumeBannerTitle").textContent = t("resumeBannerTitle").replace("{code}", saved.code);
+  $("resumeBannerSub").textContent = (saved.isHost ? t("resumeBannerSubOwner") : t("resumeBannerSubGuest")).replace("{name}", saved.myName || saved.ownerName || "");
+  $("resumeRoomBtn").textContent = t("resumeRoomBtn");
+  banner.classList.remove("hidden");
+}
+
 function renderCurrentView() {
   renderStaticI18n();
   renderFeedbackBadge();
-  if (state.view === "create") renderCreateView();
+  if (state.view === "home") renderHomeResumeBanner();
+  else if (state.view === "create") renderCreateView();
   else if (state.view === "room") renderRoomView();
 }
 
@@ -723,7 +816,7 @@ function launchHostRoom(cfgToUse) {
   openRoom({ code, cfg, myName: cfg.hostName, isHost: true });
 }
 
-function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode = "local" }) {
+function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode = "local", savedDeckIds = null, skipHostStart = false }) {
   if (!state.engine) return;
   const sourceCfg = initialPayload?.cfg || cfg;
   const normalizedCfg = {
@@ -735,39 +828,64 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
     themes: [...(sourceCfg.themes || [])],
   };
 
-  const deck = state.engine.buildDeck(normalizedCfg, {
-    deckSize: 60,
-    excludeIds: isHost ? state.seenIds : new Set(),
-    deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
-    playerCount: isHost ? 1 : (initialPayload?.players || []).length,
-  });
-  if (deck[0]?.id) markQuestionSeen(deck[0].id);
+  let deck = [];
+  if (Array.isArray(savedDeckIds) && savedDeckIds.length > 0) {
+    deck = savedDeckIds.map((id) => state.engine.byId.get(id)).filter(Boolean);
+  }
+  if (deck.length < 10) {
+    deck = state.engine.buildDeck(normalizedCfg, {
+      deckSize: 60,
+      excludeIds: isHost ? state.seenIds : new Set(),
+      deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
+      playerCount: isHost ? ((initialPayload?.players || []).length || 1) : (initialPayload?.players || []).length,
+    });
+  }
 
+  let startIdx = typeof initialPayload?.cardIdx === "number" ? initialPayload.cardIdx : 0;
+  if (initialPayload?.currentCardId) {
+    const foundIdx = deck.findIndex((q) => q.id === initialPayload.currentCardId);
+    if (foundIdx >= 0) {
+      startIdx = foundIdx;
+    } else {
+      const exactQ = state.engine.byId.get(initialPayload.currentCardId);
+      if (exactQ) {
+        startIdx = Math.max(0, Math.min(deck.length - 1, startIdx));
+        deck[startIdx] = exactQ;
+      }
+    }
+  }
+  startIdx = Math.max(0, Math.min(deck.length - 1, startIdx));
+  if (deck[startIdx]?.id) markQuestionSeen(deck[startIdx].id);
+
+  state.leaveConfirmPending = false;
+  state.resumeDismissed = false;
   state.room = {
     active: true,
     code,
     isHost,
     localOverride: false,
     inviteDismissed: false,
-    ownerName: normalizedCfg.hostName || "Owner",
+    ownerName: initialPayload?.hostName || normalizedCfg.hostName || "Owner",
     cfg: normalizedCfg,
     deck,
-    cardIdx: 0,
+    cardIdx: startIdx,
+    displayCardIdx: typeof initialPayload?.cardIdx === "number" ? initialPayload.cardIdx : startIdx,
+    displayDeckLength: typeof initialPayload?.deckLength === "number" && initialPayload.deckLength > 0 ? initialPayload.deckLength : deck.length,
     players: isHost
-      ? [myName]
+      ? (Array.isArray(initialPayload?.players) && initialPayload.players.length ? initialPayload.players : [myName])
       : (initialPayload?.players || [normalizedCfg.hostName || "Owner", myName].filter((v, i, a) => v && a.indexOf(v) === i)),
-    playerMeta: isHost
-      ? [{ name: myName, nameKey: normalizePlayerKey(myName), isOwner: true, isLocal: false }]
-      : (Array.isArray(initialPayload?.playerMeta) ? initialPayload.playerMeta : []),
+    playerMeta: Array.isArray(initialPayload?.playerMeta) && initialPayload.playerMeta.length
+      ? initialPayload.playerMeta
+      : (isHost ? [{ name: myName, nameKey: normalizePlayerKey(myName), isOwner: true, isLocal: false }] : []),
     activePlayerIdx: initialPayload?.activePlayerIdx || 0,
     activeCardNames: Array.isArray(initialPayload?.activeCardNames) ? initialPayload.activeCardNames : [],
     activeRenderMode: initialPayload?.activeRenderMode || "standard",
     choiceRevealedCardKey: initialPayload?.choiceRevealedCardKey || "",
-    choiceVotesByCard: {},
+    choiceVotesByCard: initialPayload?.choiceVotesByCard && typeof initialPayload.choiceVotesByCard === "object" ? initialPayload.choiceVotesByCard : {},
     localVotingAs: myName,
     myName,
     syncMode,
-    peerCount: syncMode === "guest_live" ? 1 : 0,
+    peerCount: syncMode === "host_live" ? Math.max(0, ((initialPayload?.players || []).length || 1) - 1) : (syncMode === "guest_live" ? 1 : 0),
     peekOtherLang: false,
     showFollowUp: Boolean(initialPayload?.showFollowUp),
     showTwist: Boolean(initialPayload?.showTwist),
@@ -777,11 +895,17 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
 
   if (isHost) {
     window.history.replaceState(null, "", buildInviteURL(code, normalizedCfg));
-    roomSync.startHost(code, getRoomSnapshot);
-  } else if (initialPayload) {
-    applyHostSnapshot(initialPayload);
+    if (!skipHostStart) {
+      roomSync.startHost(code, getRoomSnapshot);
+    }
+  } else {
+    window.history.replaceState(null, "", `${window.location.pathname}?room=${encodeURIComponent(code)}`);
+    if (initialPayload) {
+      applyHostSnapshot(initialPayload);
+    }
   }
 
+  saveActiveSession();
   switchView("room");
 }
 
@@ -856,6 +980,8 @@ function renderRoomPlayers() {
   roster.innerHTML = "";
   r.players.forEach((name, idx) => {
     const isOwner = name.trim().toLowerCase() === r.ownerName.trim().toLowerCase();
+    const wrap = document.createElement("span");
+    wrap.className = "player-chip-wrap";
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `player-chip ${idx === r.activePlayerIdx ? "active" : ""}`;
@@ -864,12 +990,35 @@ function renderRoomPlayers() {
       btn.addEventListener("click", () => {
         r.activePlayerIdx = idx;
         renderRoomView();
+        saveActiveSession();
         if (r.isHost) roomSync.broadcastState(getRoomSnapshot());
       });
     } else {
       btn.disabled = true;
     }
-    roster.appendChild(btn);
+    wrap.appendChild(btn);
+
+    if (isAdmin && !isOwner) {
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "player-remove-btn";
+      rmBtn.setAttribute("aria-label", `Remove ${name}`);
+      rmBtn.textContent = "✕";
+      rmBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        r.players = r.players.filter((p) => p !== name);
+        r.playerMeta = (r.playerMeta || []).filter((m) => m.name !== name);
+        if (r.activePlayerIdx >= r.players.length) r.activePlayerIdx = 0;
+        if (typeof roomSync.removePlayer === "function" && r.isHost) {
+          await roomSync.removePlayer(name);
+        }
+        showToast(t("playerRemovedToast").replace("{name}", name));
+        renderRoomPlayers();
+        renderRoomView();
+      });
+      wrap.appendChild(rmBtn);
+    }
+    roster.appendChild(wrap);
   });
 }
 
@@ -898,9 +1047,12 @@ function recalibrateLiveDeck() {
     r.deck[r.cardIdx] = currentCard;
   }
   if (r.isHost) {
+    r.displayCardIdx = r.cardIdx;
+    r.displayDeckLength = r.deck.length;
     window.history.replaceState(null, "", buildInviteURL(r.code, r.cfg));
     roomSync.broadcastState(getRoomSnapshot());
   }
+  saveActiveSession();
   $("cardCounterText").textContent = `${r.cardIdx + 1} ${t("cardOf")} ${r.deck.length}`;
 }
 
@@ -981,7 +1133,9 @@ function renderRoomView() {
     $("playStyleText").textContent = `${t("everyoneAnswersBadge")}${startNote}`;
   }
 
-  $("cardCounterText").textContent = `${r.cardIdx + 1} ${t("cardOf")} ${r.deck.length}`;
+  const shownIdx = canControlRoom() ? r.cardIdx : (typeof r.displayCardIdx === "number" ? r.displayCardIdx : r.cardIdx);
+  const shownLen = canControlRoom() ? r.deck.length : (r.displayDeckLength || r.deck.length);
+  $("cardCounterText").textContent = `${shownIdx + 1} ${t("cardOf")} ${shownLen}`;
 
   // Resolve authoritative presentation mode ("standard" | "dynamic" | "choice_predict")
   const hasChoiceCap = Boolean(q.has_choice_predict && r.cfg?.playerNamesMode !== false && r.players.length >= 2);
@@ -1193,6 +1347,10 @@ function advanceCard(delta = 1) {
 
   next = Math.max(0, Math.min(r.deck.length - 1, next));
   r.cardIdx = next;
+  if (canControlRoom()) {
+    r.displayCardIdx = r.cardIdx;
+    r.displayDeckLength = r.deck.length;
+  }
   const nextCard = r.deck[r.cardIdx];
   if (nextCard?.id) markQuestionSeen(nextCard.id);
   prepareCardPresentation(nextCard, r.cardIdx);
@@ -1203,6 +1361,7 @@ function advanceCard(delta = 1) {
   r.showTwist = false;
   r.showDna = false;
   r.showDislikeReasons = false;
+  saveActiveSession();
   if (r.isHost) roomSync.broadcastState(getRoomSnapshot());
   renderRoomView();
 }
@@ -1270,6 +1429,7 @@ function renderChoiceStage(q, renderMode, activeDynNames) {
   }
 
   const options = state.lang === "ar" ? q.choice_options_ar : q.choice_options_en;
+  const altOptions = state.lang === "ar" ? q.choice_options_en : q.choice_options_ar;
   const letters = state.lang === "ar" ? ["أ", "ب", "ج", "د", "هـ"] : ["A", "B", "C", "D", "E"];
   const myChoiceIdx = votesMap[activeVoterKey]?.choiceIdx;
   const targetChoiceIdx = votesMap[targetKey]?.choiceIdx;
@@ -1288,10 +1448,20 @@ function renderChoiceStage(q, renderMode, activeDynNames) {
     const badge = document.createElement("span");
     badge.className = "choice-letter";
     badge.textContent = letters[idx] || String(idx + 1);
-    const txt = document.createElement("span");
-    txt.textContent = optText;
+    const txtWrap = document.createElement("span");
+    txtWrap.className = "choice-opt-text";
+    const mainTxt = document.createElement("span");
+    mainTxt.textContent = optText;
+    txtWrap.appendChild(mainTxt);
+    if (r.peekOtherLang && altOptions[idx]) {
+      const peekSub = document.createElement("span");
+      peekSub.className = "choice-opt-peek";
+      peekSub.dir = state.lang === "ar" ? "ltr" : "rtl";
+      peekSub.textContent = altOptions[idx];
+      txtWrap.appendChild(peekSub);
+    }
     btn.appendChild(badge);
-    btn.appendChild(txt);
+    btn.appendChild(txtWrap);
 
     btn.addEventListener("click", async () => {
       if (isRevealed) return;
@@ -1448,13 +1618,43 @@ function renderFeedbackModal() {
 
 function bindEvents() {
   $("brandBtn").addEventListener("click", () => {
-    if (state.room.active) roomSync.destroy();
-    state.room.active = false;
+    if (state.room.active) {
+      saveActiveSession();
+      roomSync.destroy();
+      state.room.active = false;
+      state.leaveConfirmPending = false;
+      state.resumeDismissed = false;
+      try {
+        window.history.replaceState(null, "", window.location.pathname);
+      } catch {}
+      showToast(t("roomSavedToast"));
+    }
     switchView("home");
   });
 
+  const resumeBtn = $("resumeRoomBtn");
+  if (resumeBtn) {
+    resumeBtn.addEventListener("click", async () => {
+      const saved = loadActiveSession();
+      if (!saved) {
+        renderHomeResumeBanner();
+        return;
+      }
+      await attemptResumeSession(saved);
+    });
+  }
+  const dismissResumeBtn = $("dismissResumeBtn");
+  if (dismissResumeBtn) {
+    dismissResumeBtn.addEventListener("click", () => {
+      state.resumeDismissed = true;
+      clearActiveSession(false);
+      $("resumeRoomBanner").classList.add("hidden");
+    });
+  }
+
   $("langToggleBtn").addEventListener("click", () => {
     state.lang = state.lang === "en" ? "ar" : "en";
+    saveLang(state.lang);
     setDocumentLanguageAndTier();
     renderCurrentView();
     if (!$("feedbackModal").classList.contains("hidden")) renderFeedbackModal();
@@ -1563,6 +1763,24 @@ function bindEvents() {
     }
 
     savePlayerName(name);
+    if (res.reclaimOwner && typeof roomSync.resumeHost === "function") {
+      const hRes = await roomSync.resumeHost(code);
+      if (hRes.ok) {
+        const saved = loadActiveSession();
+        openRoom({
+          code,
+          cfg: hRes.payload.cfg || cfg,
+          myName: hRes.payload.hostName || name,
+          isHost: true,
+          initialPayload: hRes.payload,
+          syncMode: "host_live",
+          savedDeckIds: saved?.code === code ? saved.deckIds : null,
+          skipHostStart: true,
+        });
+        showToast(t("reconnectedOwnerToast"));
+        return;
+      }
+    }
     openRoom({
       code,
       cfg,
@@ -1635,8 +1853,21 @@ function bindEvents() {
     $("slidersDrawer").classList.toggle("hidden");
   });
   $("leaveRoomBtn").addEventListener("click", () => {
+    if (state.room.isHost && state.room.players.length > 1 && !state.leaveConfirmPending) {
+      state.leaveConfirmPending = true;
+      renderStaticI18n();
+      clearTimeout(state._leaveTimer);
+      state._leaveTimer = setTimeout(() => {
+        state.leaveConfirmPending = false;
+        renderStaticI18n();
+      }, 4000);
+      return;
+    }
+    clearTimeout(state._leaveTimer);
+    state.leaveConfirmPending = false;
     roomSync.destroy();
     state.room.active = false;
+    clearActiveSession(true);
     switchView("home");
   });
 
@@ -1691,17 +1922,20 @@ function bindEvents() {
       if (!canControlRoom()) return;
       const q = state.room.deck[state.room.cardIdx];
       state.room.choiceRevealedCardKey = getCardKey(q, state.room.cardIdx);
+      saveActiveSession();
       if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
       renderRoomView();
     });
   }
   $("toggleFollowUpBtn").addEventListener("click", () => {
     state.room.showFollowUp = !state.room.showFollowUp;
+    saveActiveSession();
     if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
     renderRoomView();
   });
   $("toggleTwistBtn").addEventListener("click", () => {
     state.room.showTwist = !state.room.showTwist;
+    saveActiveSession();
     if (state.room.isHost) roomSync.broadcastState(getRoomSnapshot());
     renderRoomView();
   });
@@ -1753,8 +1987,8 @@ function bindEvents() {
   document.addEventListener("keydown", (e) => {
     if (state.view !== "room") return;
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-    if (e.key === "ArrowRight") advanceCard(1);
-    else if (e.key === "ArrowLeft") advanceCard(-1);
+    if (e.key === "ArrowRight") advanceCard(state.lang === "ar" ? -1 : 1);
+    else if (e.key === "ArrowLeft") advanceCard(state.lang === "ar" ? 1 : -1);
     else if (e.key.toLowerCase() === "u") recordCardVote("up");
     else if (e.key.toLowerCase() === "d") recordCardVote("down");
     else if (e.key.toLowerCase() === "s") recordCardVote("skip");
@@ -1765,15 +1999,77 @@ function bindEvents() {
   });
 }
 
+async function attemptResumeSession(saved) {
+  if (!saved || !saved.code) return false;
+  if (saved.isHost && typeof roomSync.resumeHost === "function") {
+    const hRes = await roomSync.resumeHost(saved.code);
+    if (hRes.ok) {
+      openRoom({
+        code: saved.code,
+        cfg: hRes.payload.cfg || saved.cfg,
+        myName: hRes.payload.hostName || saved.myName || saved.ownerName || "Owner",
+        isHost: true,
+        initialPayload: hRes.payload,
+        syncMode: "host_live",
+        savedDeckIds: saved.deckIds || null,
+        skipHostStart: true,
+      });
+      showToast(t("reconnectedOwnerToast"));
+      return true;
+    }
+    if (hRes.reason === "ROOM_NOT_FOUND") {
+      clearActiveSession(false);
+    }
+    return false;
+  }
+  if (!saved.isHost && saved.myName) {
+    const gRes = await roomSync.joinGuest(saved.code, saved.myName, saved.ownerName || "");
+    if (gRes.ok && gRes.reclaimOwner && typeof roomSync.resumeHost === "function") {
+      const hRes = await roomSync.resumeHost(saved.code);
+      if (hRes.ok) {
+        openRoom({
+          code: saved.code,
+          cfg: hRes.payload.cfg || saved.cfg,
+          myName: hRes.payload.hostName || saved.myName,
+          isHost: true,
+          initialPayload: hRes.payload,
+          syncMode: "host_live",
+          savedDeckIds: saved.deckIds || null,
+          skipHostStart: true,
+        });
+        showToast(t("reconnectedOwnerToast"));
+        return true;
+      }
+    }
+    if (gRes.ok && gRes.payload) {
+      openRoom({
+        code: saved.code,
+        cfg: gRes.payload.cfg || saved.cfg || state.createCfg,
+        myName: saved.myName,
+        isHost: false,
+        initialPayload: gRes.payload,
+        syncMode: gRes.mode || "guest_live",
+      });
+      showToast(t("reconnectedGuestToast").replace("{code}", saved.code));
+      return true;
+    }
+    if (gRes.reason === "ROOM_NOT_FOUND") {
+      clearActiveSession(false);
+    }
+  }
+  return false;
+}
+
 async function init() {
+  setDocumentLanguageAndTier();
   bindEvents();
   renderStaticI18n();
   renderFeedbackBadge();
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=12705-clean"),
-      fetch("data/taxonomy.json?v=12705-clean"),
+      fetch("data/questions.min.json?v=12705-ux2"),
+      fetch("data/taxonomy.json?v=12705-ux2"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();
@@ -1787,7 +2083,38 @@ async function init() {
   }
 
   const invite = parseInviteFromURL();
+  const saved = loadActiveSession();
+
   if (invite.roomCode) {
+    if (saved && saved.code === invite.roomCode) {
+      const ok = await attemptResumeSession(saved);
+      if (ok) {
+        state.feedback.loadCloudFeedback(invite.roomCode).then((loaded) => {
+          if (loaded) renderFeedbackBadge();
+        });
+        return;
+      }
+    }
+    // Even if localStorage was cleared, check if this browser's Firebase Auth UID owns the room!
+    if (typeof roomSync.checkRoomOwner === "function") {
+      const check = await roomSync.checkRoomOwner(invite.roomCode);
+      if (check.isOwner) {
+        const hRes = await roomSync.resumeHost(invite.roomCode);
+        if (hRes.ok) {
+          openRoom({
+            code: invite.roomCode,
+            cfg: hRes.payload.cfg || invite.cfg || state.createCfg,
+            myName: hRes.payload.hostName || check.ownerName || "Owner",
+            isHost: true,
+            initialPayload: hRes.payload,
+            syncMode: "host_live",
+            skipHostStart: true,
+          });
+          showToast(t("reconnectedOwnerToast"));
+          return;
+        }
+      }
+    }
     $("joinCodeInput").value = invite.roomCode;
     if (invite.cfg) {
       const tiersLabel = (invite.cfg.selectedTiers || [1, 2, 3]).map((x) => `T${x}`).join("+");
@@ -1797,6 +2124,7 @@ async function init() {
     }
     switchView("join");
   } else {
+    renderHomeResumeBanner();
     renderCreateView();
   }
 

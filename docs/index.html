@@ -45,6 +45,17 @@
 
     <!-- HOME VIEW -->
     <section id="viewHome" class="view">
+      <div id="resumeRoomBanner" class="resume-banner glass-panel hidden">
+        <div class="resume-banner-info">
+          <strong id="resumeBannerTitle">Active room saved</strong>
+          <span id="resumeBannerSub" class="muted tiny-text"></span>
+        </div>
+        <div class="resume-banner-actions">
+          <button id="resumeRoomBtn" class="btn btn-primary btn-sm" type="button">🔄 Resume Room</button>
+          <button id="dismissResumeBtn" class="icon-close-sm" type="button" aria-label="Dismiss">✕</button>
+        </div>
+      </div>
+
       <div class="hero">
         <div id="heroBadge" class="hero-badge">Curated Bilingual Questions · EN &amp; العربية</div>
         <h1 id="heroTitle" class="hero-title">Conversations worth staying up late for.</h1>
@@ -144,10 +155,10 @@
 
             <div class="dyn-toggle-row mt-md">
               <button id="createPlayerNamesToggle" class="dyn-toggle-btn active" type="button" aria-pressed="true">
-                <span id="createPlayerNamesLabel">🎲 Player-Name Matchups (auto at 3+ players)</span>
+                <span id="createPlayerNamesLabel">🎲 Player-Name Cards (auto at 2+ players)</span>
                 <span id="createPlayerNamesState" class="dyn-state-pill">ON</span>
               </button>
-              <span id="createPlayerNamesHint" class="muted tiny-text">Auto-activates as soon as 3+ players are in the room!</span>
+              <span id="createPlayerNamesHint" class="muted tiny-text">Auto-activates as soon as 2+ players are in the room!</span>
             </div>
           </div>
 
@@ -454,6 +465,6 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="js/app.js?v=12705-clean"></script>
+  <script type="module" src="js/app.js?v=12705-ux2"></script>
 </body>
 </html>

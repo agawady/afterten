@@ -1362,6 +1362,61 @@ input[type="range"]::-webkit-slider-thumb {
   color: #fef08a;
 }
 
+.choice-opt-peek {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.choice-opt-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Home Resume Room Banner */
+.resume-banner {
+  max-width: 680px;
+  margin: 0 auto 18px;
+  padding: 13px 16px;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(245, 158, 11, 0.08));
+}
+.resume-banner-info { display: flex; flex-direction: column; gap: 2px; }
+.resume-banner-actions { display: flex; align-items: center; gap: 8px; }
+
+/* Player chip with unobtrusive remove button for Owner */
+.player-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.player-remove-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(244, 63, 94, 0.14);
+  color: #fda4af;
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.player-remove-btn:hover { background: rgba(244, 63, 94, 0.3); color: #fff; }
+
+.btn-confirm-danger {
+  background: rgba(244, 63, 94, 0.24) !important;
+  border: 1px solid rgba(251, 113, 133, 0.55) !important;
+  color: #ffe4e6 !important;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .features-grid { grid-template-columns: 1fr; }

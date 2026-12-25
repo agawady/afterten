@@ -261,6 +261,111 @@ export class FirebaseRoomSync {
     return this._startPromise;
   }
 
+  async checkRoomOwner(roomCode) {
+    const fb = await initFirebase();
+    if (!fb || !roomCode) return { exists: false, isOwner: false, ownerName: "" };
+    const { db, uid, fs } = fb;
+    try {
+      const roomSnap = await fs.getDoc(fs.doc(db, "rooms", roomCode));
+      if (!roomSnap.exists()) return { exists: false, isOwner: false, ownerName: "" };
+      const data = roomSnap.data();
+      return {
+        exists: true,
+        isOwner: Boolean(uid && data.ownerUid === uid),
+        ownerName: data.ownerName || "",
+      };
+    } catch (err) {
+      console.warn("checkRoomOwner error:", err);
+      return { exists: false, isOwner: false, ownerName: "" };
+    }
+  }
+
+  async resumeHost(roomCode) {
+    this.destroy();
+    this.isHost = true;
+    this.roomCode = roomCode;
+    this.onStatusChange("connecting", 0);
+
+    const fb = await initFirebase();
+    if (!fb) {
+      this.onStatusChange("local", 0);
+      return { ok: false, reason: "OFFLINE" };
+    }
+    this.fb = fb;
+    const { db, uid, fs } = fb;
+
+    try {
+      const roomRef = fs.doc(db, "rooms", roomCode);
+      const roomSnap = await fs.getDoc(roomRef);
+      if (!roomSnap.exists()) {
+        this.onStatusChange("local", 0);
+        return { ok: false, reason: "ROOM_NOT_FOUND" };
+      }
+      const rd = roomSnap.data();
+      if (!uid || rd.ownerUid !== uid) {
+        this.isHost = false;
+        this.onStatusChange("local", 0);
+        return { ok: false, reason: "NOT_OWNER" };
+      }
+
+      const playersCol = fs.collection(db, "rooms", roomCode, "players");
+      const votesCol = fs.collection(db, "rooms", roomCode, "choiceVotes");
+      const [playersSnap, votesSnap] = await Promise.all([
+        fs.getDocs(playersCol),
+        fs.getDocs(votesCol),
+      ]);
+      const initialMeta = extractPlayerMeta(playersSnap.docs);
+      const initialPlayers = initialMeta.map((m) => m.name);
+      const initialVotes = groupChoiceVotes(votesSnap.docs);
+
+      this.unsubPlayers = fs.onSnapshot(
+        playersCol,
+        (qs) => {
+          const metaList = extractPlayerMeta(qs.docs);
+          const names = metaList.map((m) => m.name);
+          if (this.onPlayersChange) this.onPlayersChange(names, metaList);
+          this.onStatusChange("host_live", Math.max(0, names.length - 1));
+        },
+        (err) => console.warn("Host players listener error:", err)
+      );
+
+      this.unsubVotes = fs.onSnapshot(
+        votesCol,
+        (qs) => {
+          if (this.onChoiceVotesChange) this.onChoiceVotesChange(groupChoiceVotes(qs.docs));
+        },
+        (err) => console.warn("Host choiceVotes listener error:", err)
+      );
+
+      this.onStatusChange("host_live", Math.max(0, initialPlayers.length - 1));
+      return {
+        ok: true,
+        mode: "host_live",
+        payload: {
+          cfg: rd.cfg,
+          hostName: rd.ownerName,
+          currentCardId: rd.currentCardId || null,
+          activeCardNames: Array.isArray(rd.activeCardNames) ? rd.activeCardNames : [],
+          activeRenderMode: rd.activeRenderMode || "standard",
+          choiceRevealedCardKey: rd.choiceRevealedCardKey || "",
+          cardIdx: typeof rd.cardIdx === "number" ? rd.cardIdx : 0,
+          deckLength: typeof rd.deckLength === "number" ? rd.deckLength : 60,
+          players: initialPlayers,
+          playerMeta: initialMeta,
+          activePlayerIdx: typeof rd.activePlayerIdx === "number" ? rd.activePlayerIdx : 0,
+          showFollowUp: Boolean(rd.showFollowUp),
+          showTwist: Boolean(rd.showTwist),
+          choiceVotesByCard: initialVotes,
+        },
+      };
+    } catch (err) {
+      console.warn("resumeHost failed:", err);
+      this.isHost = false;
+      this.onStatusChange("local", 0);
+      return { ok: false, reason: "ERROR" };
+    }
+  }
+
   async joinGuest(roomCode, playerName, fallbackHostName = "") {
     this.destroy();
     this.isHost = false;
@@ -300,6 +405,12 @@ export class FirebaseRoomSync {
         const roomData = roomSnap.data();
         const playerSnap = await tx.get(playerRef);
 
+        if (roomData.ownerUid === uid && roomData.ownerNameKey === playerKey) {
+          return { ok: true, reclaimOwner: true, roomData };
+        }
+        if (playerSnap.exists() && playerSnap.data()?.uid === uid) {
+          return { ok: true, rejoined: true, roomData };
+        }
         if (roomData.ownerNameKey === playerKey || playerSnap.exists()) {
           return { ok: false, reason: "NAME_TAKEN" };
         }
@@ -320,11 +431,19 @@ export class FirebaseRoomSync {
         this.onStatusChange("local", 0);
         return txResult;
       }
+      if (txResult.reclaimOwner) {
+        return { ok: true, reclaimOwner: true };
+      }
 
       const playersCol = fs.collection(db, "rooms", roomCode, "players");
-      const playersSnap = await fs.getDocs(playersCol);
+      const votesCol = fs.collection(db, "rooms", roomCode, "choiceVotes");
+      const [playersSnap, votesSnap] = await Promise.all([
+        fs.getDocs(playersCol),
+        fs.getDocs(votesCol),
+      ]);
       const initialMeta = extractPlayerMeta(playersSnap.docs);
       const initialPlayers = initialMeta.map((m) => m.name);
+      const initialVotes = groupChoiceVotes(votesSnap.docs);
       if (!initialMeta.some((m) => m.nameKey === playerKey)) {
         initialPlayers.push(cleanName);
         initialMeta.push({ name: cleanName, nameKey: playerKey, isOwner: false, isLocal: false });
@@ -345,6 +464,7 @@ export class FirebaseRoomSync {
         activePlayerIdx: rd.activePlayerIdx || 0,
         showFollowUp: Boolean(rd.showFollowUp),
         showTwist: Boolean(rd.showTwist),
+        choiceVotesByCard: initialVotes,
       };
 
       this.unsubRoom = fs.onSnapshot(
@@ -382,9 +502,9 @@ export class FirebaseRoomSync {
         (err) => console.warn("Guest players listener error:", err)
       );
 
-      const votesCol = fs.collection(db, "rooms", roomCode, "choiceVotes");
+      const votesColExisting = votesCol;
       this.unsubVotes = fs.onSnapshot(
-        votesCol,
+        votesColExisting,
         (qs) => {
           if (this.onChoiceVotesChange) this.onChoiceVotesChange(groupChoiceVotes(qs.docs));
         },
@@ -434,6 +554,22 @@ export class FirebaseRoomSync {
     } catch (err) {
       console.warn("Add local player failed:", err);
       return { ok: false, reason: "ERROR" };
+    }
+  }
+
+  async removePlayer(name) {
+    if (this._startPromise) await this._startPromise;
+    const playerKey = normalizePlayerKey(name);
+    if (!playerKey || !this.fb || !this.isHost || !this.roomCode) {
+      return { ok: false };
+    }
+    const { db, fs } = this.fb;
+    try {
+      await fs.deleteDoc(fs.doc(db, "rooms", this.roomCode, "players", playerKey));
+      return { ok: true };
+    } catch (err) {
+      console.warn("removePlayer failed:", err);
+      return { ok: false };
     }
   }
 
@@ -688,6 +824,18 @@ export class PeerRoomSync {
         try { conn.send(msg); } catch {}
       }
     }
+  }
+
+  async checkRoomOwner() {
+    return { exists: false, isOwner: false, ownerName: "" };
+  }
+
+  async resumeHost() {
+    return { ok: false, reason: "OFFLINE" };
+  }
+
+  async removePlayer() {
+    return { ok: true };
   }
 
   async submitChoiceVote() {
