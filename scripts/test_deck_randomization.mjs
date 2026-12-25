@@ -157,6 +157,32 @@ for (let i = 0; i < sampleN; i++) {
 }
 const choicePct = (choiceWins / sampleN) * 100;
 assert.ok(choicePct > 60, `Expected >60% choice_predict selection on triple-mode cards, got ${choicePct.toFixed(1)}%`);
+
+// 10-seed average rendered share check at playerCount = 3 (~14–15% choice, <=15% dynamic, ~25% combined)
+let sumCh = 0;
+let sumDyn = 0;
+let sumTot = 0;
+for (let s = 0; s < 10; s++) {
+  const seed = 9001 + s * 7919;
+  const deck = engine.buildDeck({ ...chill, playerNamesMode: true, seed }, { deckSize: 60, playerCount: 3 });
+  for (let i = 0; i < deck.length; i++) {
+    const mode = resolveCardRenderMode(deck[i], { playerNamesMode: true }, 3, seed, i);
+    if (mode === "choice_predict") sumCh++;
+    else if (mode === "dynamic") sumDyn++;
+    sumTot++;
+  }
+}
+const avgChoiceShare = (sumCh / sumTot) * 100;
+const avgDynShare = (sumDyn / sumTot) * 100;
+const avgCombinedShare = avgChoiceShare + avgDynShare;
+const avgStdShare = 100 - avgCombinedShare;
+console.log(
+  `PASS 6b (10-seed avg @3p): Standard=${avgStdShare.toFixed(1)}% | Dynamic=${avgDynShare.toFixed(1)}% | ChoicePredict=${avgChoiceShare.toFixed(1)}% | Combined=${avgCombinedShare.toFixed(1)}%`
+);
+assert.ok(avgChoiceShare >= 11 && avgChoiceShare <= 17, `choice_predict share out of range: ${avgChoiceShare.toFixed(1)}%`);
+assert.ok(avgDynShare <= 15, `dynamic share exceeded 15%: ${avgDynShare.toFixed(1)}%`);
+assert.ok(avgCombinedShare <= 26.5, `combined interactive share exceeded 26.5%: ${avgCombinedShare.toFixed(1)}%`);
+
 console.log(`PASS 6: choice_predict OK (${choiceCards.length} live, ${multiModeCards.length} triple-mode, p2=${p2ChoiceCount}/60, p3=${p3ChoiceCount}/60, choiceWeight=${choicePct.toFixed(1)}%).`);
 
 console.log("\nALL RANDOMIZATION & STEERING TESTS PASSED!");

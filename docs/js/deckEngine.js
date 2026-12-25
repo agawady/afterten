@@ -70,8 +70,8 @@ export function resolveCardRenderMode(q, cfg = {}, playerCount = 1, seed = 42, c
   const combined = (Number(seed || 42) ^ hashString32(String(q.id || "")) ^ Math.imul((cardIdx | 0) + 1, 1597334677)) >>> 0;
   const roll = mulberry32(combined)();
   if (hasChoice && hasDyn) {
-    if (roll < 0.72) return "choice_predict";
-    if (roll < 0.94) return "dynamic";
+    if (roll < 0.78) return "choice_predict";
+    if (roll < 0.96) return "dynamic";
     return "standard";
   }
   if (hasChoice) {
@@ -255,8 +255,8 @@ export class DeckEngine {
     }
 
     const effectiveRatio = themes.size > 0 ? Math.max(sprinkleRatio, 0.45) : sprinkleRatio;
-    const targetChoice = dynActive ? Math.round(deckSize * 0.22) : 0;
-    const targetDyn = dynActive ? Math.round(deckSize * (playerCount >= 3 ? 0.18 : 0.10)) : 0;
+    const targetChoice = dynActive ? Math.round(deckSize * 0.18) : 0;
+    const targetDyn = dynActive ? Math.round(deckSize * (playerCount >= 3 ? 0.08 : 0.07)) : 0;
     const remainingAfterInteractive = Math.max(0, deckSize - targetChoice - targetDyn);
     const targetThemed = Math.round(remainingAfterInteractive * effectiveRatio);
     const targetUni = remainingAfterInteractive - targetThemed;
