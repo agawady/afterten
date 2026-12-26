@@ -95,7 +95,7 @@
     <section id="viewCreate" class="view hidden">
       <div class="create-shell">
         <div class="section-head">
-          <button id="createBackBtn" class="btn btn-ghost btn-sm" type="button">← <span data-i18n="backHome">Back</span></button>
+          <button id="createBackBtn" class="btn btn-ghost btn-sm" type="button"><span class="dir-arrow-back" aria-hidden="true">←</span> <span data-i18n="backHome">Back</span></button>
           <div>
             <h2 id="createTitle">Start a Hangout Room</h2>
             <p id="createSub" class="muted">Ready in 3 quick steps—you hold the controls as Room Owner.</p>
@@ -221,7 +221,7 @@
     <!-- JOIN ROOM VIEW -->
     <section id="viewJoin" class="view hidden">
       <div class="join-wrap">
-        <button id="joinBackBtn" class="btn btn-ghost btn-sm mb-md" type="button">← <span data-i18n="backHome">Back</span></button>
+        <button id="joinBackBtn" class="btn btn-ghost btn-sm mb-md" type="button"><span class="dir-arrow-back" aria-hidden="true">←</span> <span data-i18n="backHome">Back</span></button>
         <div class="glass-panel panel-pad-lg">
           <h2 id="joinTitle">Join a Hangout Room</h2>
           <p id="joinSub" class="muted">Enter the 6-character code or open a friend’s invite link with a unique name.</p>
@@ -232,14 +232,14 @@
             <span id="joinStatusText">Checking name &amp; syncing with room owner…</span>
           </div>
 
-          <form id="joinForm" class="mt-md">
+          <form id="joinForm" class="mt-md" novalidate>
             <label class="field">
               <span id="roomCodeLabel">Room Code</span>
-              <input id="joinCodeInput" type="text" maxlength="8" autocomplete="off" placeholder="X7K9M2" class="code-input" required />
+              <input id="joinCodeInput" type="text" maxlength="8" autocomplete="off" dir="ltr" placeholder="X7K9M2" class="code-input" required />
             </label>
             <label class="field mt-md">
               <span id="playerNameLabel">Your Name (must be unique)</span>
-              <input id="joinNameInput" type="text" maxlength="32" placeholder="Sara" required />
+              <input id="joinNameInput" type="text" maxlength="32" placeholder="e.g. Sara" required />
             </label>
             <button id="joinSubmitBtn" class="btn btn-primary btn-lg btn-block mt-lg" type="submit">
               <span id="joinSubmitLabel">Enter Room</span>
@@ -411,11 +411,15 @@
   <!-- TIER 5 CONFIRMATION MODAL -->
   <div id="tier5ConfirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-compact glass-panel">
-      <h2 id="tier5ModalTitle">Unlock Tier 5 · No Limits (18+)?</h2>
+      <div class="modal-head">
+        <h2 id="tier5ModalTitle">Unlock Tier 5 · No Limits (18+)?</h2>
+        <button id="tier5CloseBtn" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
       <p id="tier5ModalBody" class="muted mt-sm"></p>
       <div class="modal-actions mt-lg">
         <button id="tier5ConfirmGoBtn" class="btn btn-primary" type="button">🌶️ <span id="tier5ConfirmGoLabel">Yes, Start with Tier 5</span></button>
         <button id="tier5DropGoBtn" class="btn btn-secondary" type="button"><span id="tier5DropGoLabel">Remove Tier 5 &amp; Start</span></button>
+        <button id="tier5CancelBtn" class="btn btn-ghost" type="button"><span id="tier5CancelLabel">Cancel</span></button>
       </div>
     </div>
   </div>
@@ -465,6 +469,6 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="js/app.js?v=12705-ux3"></script>
+  <script type="module" src="js/app.js?v=12705-ux4"></script>
 </body>
 </html>

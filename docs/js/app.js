@@ -15,7 +15,7 @@ import {
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=12705-ux3";
+} from "./deckEngine.js?v=12705-ux4";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -33,7 +33,13 @@ const LANG_STORAGE_KEY = "afterten_lang_v1";
 const ACTIVE_ROOM_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const MAX_SEEN_IDS = 10000;
 
+const TAB_LANG_STORAGE_KEY = "afterten_tab_lang_v1";
+
 function getSavedLang() {
+  try {
+    const tv = sessionStorage.getItem(TAB_LANG_STORAGE_KEY);
+    if (tv === "ar" || tv === "en") return tv;
+  } catch {}
   try {
     const v = localStorage.getItem(LANG_STORAGE_KEY);
     return v === "ar" ? "ar" : "en";
@@ -43,8 +49,12 @@ function getSavedLang() {
 }
 
 function saveLang(lang) {
+  const norm = lang === "ar" ? "ar" : "en";
   try {
-    localStorage.setItem(LANG_STORAGE_KEY, lang === "ar" ? "ar" : "en");
+    sessionStorage.setItem(TAB_LANG_STORAGE_KEY, norm);
+  } catch {}
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, norm);
   } catch {}
 }
 
@@ -242,6 +252,7 @@ const state = {
     choiceVotesByCard: {},
     localVotingAs: "",
     myName: "",
+    hasSeenSelfInRoster: false,
     syncMode: "local",
     peerCount: 0,
     peekOtherLang: false,
@@ -317,16 +328,32 @@ const roomSync = createRoomSync({
   },
   onPlayersChange(players, metaList = null) {
     if (Array.isArray(players) && players.length) {
-      const prevCount = state.room.players.length;
-      state.room.players = players;
-      if (Array.isArray(metaList)) {
-        state.room.playerMeta = metaList;
+      const r = state.room;
+      const myKey = normalizePlayerKey(r.myName);
+      const stillInRoster = Boolean(myKey && players.some((p) => normalizePlayerKey(p) === myKey));
+      if (stillInRoster) {
+        r.hasSeenSelfInRoster = true;
+      } else if (!r.isHost && r.active && r.hasSeenSelfInRoster && !r.localOverride) {
+        roomSync.destroy();
+        r.active = false;
+        r.hasSeenSelfInRoster = false;
+        clearActiveSession(true);
+        switchView("home");
+        showToast(t("removedFromRoomToast"));
+        return;
       }
+
+      const prevCount = r.players.length;
+      r.players = players;
+      if (Array.isArray(metaList)) {
+        r.playerMeta = metaList;
+      }
+      if (r.activePlayerIdx >= r.players.length) r.activePlayerIdx = 0;
       if (state.view === "room") {
         renderRoomPlayers();
         if (
           canControlRoom() &&
-          state.room.cfg?.playerNamesMode !== false &&
+          r.cfg?.playerNamesMode !== false &&
           ((prevCount < 2 && players.length >= 2) || (prevCount < 3 && players.length >= 3) || (prevCount < 4 && players.length >= 4))
         ) {
           recalibrateLiveDeck();
@@ -529,16 +556,21 @@ function renderStaticI18n() {
   $("tier5ModalBody").textContent = t("tier5ModalBody");
   $("tier5ConfirmGoLabel").textContent = t("tier5ModalConfirm");
   $("tier5DropGoLabel").textContent = t("tier5ModalDrop");
+  if ($("tier5CancelLabel")) $("tier5CancelLabel").textContent = t("tier5ModalCancel");
 
   $("joinTitle").textContent = t("joinTitle");
   $("joinSub").textContent = t("joinSub");
   $("roomCodeLabel").textContent = t("roomCodeLabel");
   $("playerNameLabel").textContent = t("playerNameLabel");
+  $("joinNameInput").placeholder = t("joinNamePlaceholder");
   $("joinSubmitLabel").textContent = t("joinSubmitBtn");
   $("joinStatusText").textContent = t("joiningHostMsg");
 
   document.querySelectorAll("[data-i18n='backHome']").forEach((el) => {
     el.textContent = t("backHome");
+  });
+  document.querySelectorAll(".dir-arrow-back").forEach((el) => {
+    el.textContent = state.lang === "ar" ? "→" : "←";
   });
 
   $("copyInviteLabel").textContent = t("copyInviteBtn");
@@ -920,6 +952,7 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
     choiceVotesByCard: initialPayload?.choiceVotesByCard && typeof initialPayload.choiceVotesByCard === "object" ? initialPayload.choiceVotesByCard : {},
     localVotingAs: myName,
     myName,
+    hasSeenSelfInRoster: isHost || Boolean(initialPayload?.players?.some((p) => normalizePlayerKey(p) === normalizePlayerKey(myName))),
     syncMode,
     peerCount: syncMode === "host_live" ? Math.max(0, ((initialPayload?.players || []).length || 1) - 1) : (syncMode === "guest_live" ? 1 : 0),
     peekOtherLang: false,
@@ -1042,15 +1075,20 @@ function renderRoomPlayers() {
       rmBtn.textContent = "✕";
       rmBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
+        const prevTargets = JSON.stringify(r.activeCardNames || []);
         r.players = r.players.filter((p) => p !== name);
         r.playerMeta = (r.playerMeta || []).filter((m) => m.name !== name);
         if (r.activePlayerIdx >= r.players.length) r.activePlayerIdx = 0;
+        if (r.localVotingAs === name) r.localVotingAs = r.myName;
         if (typeof roomSync.removePlayer === "function" && r.isHost) {
           await roomSync.removePlayer(name);
         }
         showToast(t("playerRemovedToast").replace("{name}", name));
         renderRoomPlayers();
         renderRoomView();
+        if (r.isHost && JSON.stringify(r.activeCardNames || []) !== prevTargets) {
+          roomSync.broadcastState(getRoomSnapshot());
+        }
       });
       wrap.appendChild(rmBtn);
     }
@@ -1165,7 +1203,11 @@ function renderRoomView() {
   if (cardMode === "hot_seat") {
     $("playStyleText").textContent = `${t("hotSeatBadge")} ${turnPlayer}`;
   } else {
-    const startNote = r.players.length > 1 ? ` · ${turnPlayer} ${t("startsBadge")}` : "";
+    const startNote = r.players.length > 1
+      ? (state.lang === "ar"
+          ? ` · ${t("startsBadge")} ${turnPlayer}`
+          : ` · ${turnPlayer} ${t("startsBadge")}`)
+      : "";
     $("playStyleText").textContent = `${t("everyoneAnswersBadge")}${startNote}`;
   }
 
@@ -1253,14 +1295,26 @@ function renderRoomView() {
       return;
     }
     const parts = String(templateText).split(/(\{p[123]\})/g);
-    for (const part of parts) {
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
       const m = part.match(/^\{p([123])\}$/);
       if (m) {
         const nameVal = names[Number(m[1]) - 1] || part;
+        const nextRaw = i + 1 < parts.length ? parts[i + 1] : "";
+        const tightMatch = nextRaw.match(/^\s*(['’]s\b|[,،.?!؟:;؛)])/);
         const pill = document.createElement("span");
-        pill.className = "player-name-pill";
+        pill.className = `player-name-pill${tightMatch ? " has-tight-after" : ""}`;
         pill.textContent = nameVal;
-        el.appendChild(pill);
+        if (tightMatch) {
+          const cluster = document.createElement("span");
+          cluster.className = "player-name-cluster";
+          cluster.appendChild(pill);
+          cluster.appendChild(document.createTextNode(tightMatch[1]));
+          el.appendChild(cluster);
+          parts[i + 1] = nextRaw.slice(tightMatch[0].length);
+        } else {
+          el.appendChild(pill);
+        }
       } else if (part) {
         el.appendChild(document.createTextNode(part));
       }
@@ -1428,10 +1482,9 @@ function renderChoiceStage(q, renderMode, activeDynNames) {
   const activeVoterName = selectableVoters.length > 1 ? r.localVotingAs : r.myName;
   const activeVoterKey = normalizePlayerKey(activeVoterName);
 
-  const onlinePlayers = (Array.isArray(r.playerMeta) && r.playerMeta.length > 0)
-    ? r.playerMeta.filter((m) => !m.isLocal).map((m) => m.name)
-    : r.players;
-  const expectedVoters = r.syncMode === "local" ? r.players : (onlinePlayers.length >= 2 ? onlinePlayers : r.players);
+  // Count ALL room players (including local players controlled via "Vote as:") so
+  // numerator & denominator always match the displayed chips and never prematurely auto-reveal.
+  const expectedVoters = r.players;
   const allExpectedVoted = expectedVoters.length >= 2 && expectedVoters.every((n) => Boolean(votesMap[normalizePlayerKey(n)]));
   const isRevealed = r.choiceRevealedCardKey === cardKey || allExpectedVoted;
 
@@ -1640,14 +1693,33 @@ function renderFeedbackModal() {
     row.className = "feedback-row";
     const icon = ev.vote === "up" ? "👍" : ev.vote === "down" ? "👎" : "⏭️";
     const text = state.lang === "ar" && ev.text_ar ? ev.text_ar : ev.text_en || ev.question_id;
-    const reasonTag = ev.reason ? ` · <em>${ev.reason}</em>` : "";
-    row.innerHTML = `
-      <div>
-        <div>${text}</div>
-        <div class="muted tiny-text">${ev.boundary_tier || ""} · ${ev.room_code || "local"}${reasonTag}</div>
-      </div>
-      <strong>${icon}</strong>
-    `;
+    const tierObj = BOUNDARY_META.find((b) => b.id === ev.boundary_tier);
+    const tierLabel = tierObj ? (state.lang === "ar" ? tierObj.ar : tierObj.en) : (ev.boundary_tier || "");
+    const reasonObj = ev.reason ? DISLIKE_REASONS.find((d) => d.id === ev.reason) : null;
+    const reasonLabel = reasonObj ? (state.lang === "ar" ? reasonObj.ar : reasonObj.en) : (ev.reason || "");
+
+    const left = document.createElement("div");
+    const qLine = document.createElement("div");
+    qLine.textContent = text;
+    const metaLine = document.createElement("div");
+    metaLine.className = "muted tiny-text";
+    const bits = [];
+    if (tierLabel) bits.push(tierLabel);
+    bits.push(ev.room_code || "local");
+    metaLine.textContent = bits.join(" · ");
+    if (reasonLabel) {
+      metaLine.appendChild(document.createTextNode(" · "));
+      const em = document.createElement("em");
+      em.textContent = reasonLabel;
+      metaLine.appendChild(em);
+    }
+    left.appendChild(qLine);
+    left.appendChild(metaLine);
+
+    const right = document.createElement("strong");
+    right.textContent = icon;
+    row.appendChild(left);
+    row.appendChild(right);
     list.appendChild(row);
   }
 }
@@ -1714,7 +1786,8 @@ function bindEvents() {
     if (!hostName) {
       $("createErrorBox").textContent = t("nameRequiredError");
       $("createErrorBox").classList.remove("hidden");
-      $("hostNameInput").focus();
+      $("hostNameInput").scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => $("hostNameInput").focus({ preventScroll: true }), 180);
       return;
     }
     savePlayerName(hostName);
@@ -1762,6 +1835,15 @@ function bindEvents() {
   $("tier5ConfirmModal").addEventListener("click", (e) => {
     if (e.target === $("tier5ConfirmModal")) $("tier5ConfirmModal").classList.add("hidden");
   });
+  if ($("tier5CloseBtn")) {
+    $("tier5CloseBtn").addEventListener("click", () => $("tier5ConfirmModal").classList.add("hidden"));
+  }
+  if ($("tier5CancelBtn")) {
+    $("tier5CancelBtn").addEventListener("click", () => $("tier5ConfirmModal").classList.add("hidden"));
+  }
+
+  $("joinCodeInput").addEventListener("input", () => $("joinErrorBox").classList.add("hidden"));
+  $("joinNameInput").addEventListener("input", () => $("joinErrorBox").classList.add("hidden"));
 
   $("joinForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1770,7 +1852,12 @@ function bindEvents() {
     const errBox = $("joinErrorBox");
     errBox.classList.add("hidden");
 
-    if (!code || !name) return;
+    if (!code || !name) {
+      errBox.textContent = t("joinFieldsRequiredError");
+      errBox.classList.remove("hidden");
+      (!code ? $("joinCodeInput") : $("joinNameInput")).focus();
+      return;
+    }
 
     const parsed = parseInviteFromURL();
     const cfg = (parsed.cfg && parsed.roomCode === code)
@@ -2021,6 +2108,16 @@ function bindEvents() {
   });
 
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!$("tier5ConfirmModal").classList.contains("hidden")) {
+        $("tier5ConfirmModal").classList.add("hidden");
+        return;
+      }
+      if (!$("feedbackModal").classList.contains("hidden")) {
+        $("feedbackModal").classList.add("hidden");
+        return;
+      }
+    }
     if (state.view !== "room") return;
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     if (e.key === "ArrowRight") advanceCard(state.lang === "ar" ? -1 : 1);
@@ -2104,8 +2201,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=12705-ux3"),
-      fetch("data/taxonomy.json?v=12705-ux3"),
+      fetch("data/questions.min.json?v=12705-ux4"),
+      fetch("data/taxonomy.json?v=12705-ux4"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();
