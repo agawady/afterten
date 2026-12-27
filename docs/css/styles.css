@@ -33,8 +33,15 @@ html, body {
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
 }
+
+button, a, input, select {
+  touch-action: manipulation;
+}
+
+.brand-short, .lbl-mobile { display: none; }
 
 html[dir="rtl"] body {
   font-family: "Cairo", "Plus Jakarta Sans", system-ui, Tahoma, sans-serif;
@@ -1083,6 +1090,7 @@ input[type="range"]::-moz-range-thumb {
   width: 100%;
   max-width: 720px;
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   padding: 24px;
 }
@@ -1473,14 +1481,21 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 620px) {
-  .topbar-inner { gap: 8px; padding-block: 10px; }
-  .brand { gap: 8px; min-width: 0; flex-shrink: 1; }
-  .brand-orb { width: 28px; height: 28px; }
+  .brand-full, .lbl-desktop { display: none !important; }
+  .brand-short, .lbl-mobile { display: inline; }
+  .container { padding-inline: 12px; }
+  .main-wrap { padding-block: 10px calc(44px + env(safe-area-inset-bottom, 0px)); }
+  .stage-wrap { margin-top: 10px; }
+  .topbar-inner { gap: 8px; padding-block: 8px; }
+  .brand { gap: 8px; min-width: 0; flex-shrink: 1; min-height: 40px; }
+  .brand-orb { width: 26px; height: 26px; }
   .brand-text { min-width: 0; }
-  .brand-text strong { font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-text strong { font-size: 0.96rem; white-space: nowrap; }
   .brand-text small { display: none; }
   .topbar-actions { gap: 6px; flex-shrink: 0; }
-  .pill-btn { padding: 8px 11px; font-size: 0.8rem; min-height: 38px; white-space: nowrap; }
+  .pill-btn { padding: 8px 10px; font-size: 0.8rem; min-height: 40px; white-space: nowrap; gap: 5px; }
+  input[type="text"] { font-size: 16px; }
+  .code-input { font-size: 1.3rem !important; }
   .form-row-2 { grid-template-columns: 1fr; }
   .tier-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tier-btn { min-height: 46px; }
@@ -1489,19 +1504,92 @@ input[type="range"]::-moz-range-thumb {
   .presets-grid { grid-template-columns: 1fr; }
   .sliders-grid-2, .sliders-grid-compact { grid-template-columns: 1fr; }
   .stats-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .room-bar-right { width: 100%; justify-content: space-between; }
-  .room-bar .btn-sm, .choice-status-bar .btn-sm { min-height: 40px; }
-  .tier-mini-btn { min-height: 40px; padding: 7px 10px; }
+  .launch-dock {
+    bottom: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 7px;
+  }
+  .room-bar { padding: 8px 10px; gap: 6px; }
+  .room-bar-left {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+  .room-code-badge { min-height: 40px; padding: 4px 10px; flex-shrink: 0; gap: 4px; }
+  .room-code-text { font-size: 0.84rem; letter-spacing: 0.08em; }
+  .room-name-sub { display: none; }
+  .owner-pill {
+    font-size: 0.72rem;
+    padding: 4px 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  .sync-pill { font-size: 0.7rem; padding: 4px 7px; white-space: nowrap; flex-shrink: 0; }
+  .room-bar-right {
+    width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+    justify-content: space-between;
+  }
+  .room-bar-right > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    padding: 6px 6px;
+    font-size: 0.76rem;
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .solo-invite-card { padding: 10px 12px; margin-bottom: 10px; gap: 8px; }
+  .solo-invite-actions { width: 100%; justify-content: space-between; }
+  .solo-invite-actions .btn-sm { flex: 1; min-height: 40px; }
+  .btn-sm { min-height: 40px; }
+  .player-chip { min-height: 40px; padding: 6px 12px; }
+  .tier-mini-btn { min-height: 40px; min-width: 40px; padding: 7px 9px; }
   #livePlayStyleRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 6px; }
   #livePlayStyleRow .tier-mini-btn { font-size: 0.72rem; padding: 6px 4px; text-align: center; }
-  .chip-action { min-height: 42px; padding: 8px 12px; }
-  .player-remove-btn { width: 36px; height: 36px; font-size: 0.9rem; }
+  .question-card { padding: 15px 14px; }
+  .card-top-meta { margin-bottom: 10px; gap: 6px; flex-wrap: nowrap; }
+  .turn-pill {
+    font-size: 0.76rem;
+    padding: 4px 9px;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-progress { font-size: 0.76rem; white-space: nowrap; flex-shrink: 0; }
+  .card-badges { gap: 5px; margin-bottom: 11px; }
+  .meta-tag { font-size: 0.72rem; padding: 3px 8px; }
+  .card-body { margin-block: 6px 14px; min-height: 60px; }
+  .card-question-text { font-size: clamp(1.2rem, 5.1vw, 1.52rem); line-height: 1.42; }
+  .card-toggles { gap: 6px; }
+  .chip-action { min-height: 40px; padding: 7px 11px; font-size: 0.8rem; }
+  .player-remove-btn { width: 40px; height: 40px; font-size: 0.92rem; }
   .icon-close, .icon-close-sm { width: 40px; height: 40px; }
-  .question-card { padding: 20px 18px; }
-  .choice-options-grid { grid-template-columns: 1fr; }
+  .choice-stage { padding: 12px; margin-block: 4px 14px; }
+  .choice-options-grid { grid-template-columns: 1fr; gap: 8px; }
+  .choice-status-bar .btn-sm { min-height: 40px; }
   .choice-actor-bar > .tiny-text { width: 100%; margin-bottom: 2px; }
-  .action-dock { flex-direction: column; align-items: stretch; }
-  .vote-group, .nav-group { justify-content: space-between; }
-  .vote-btn { flex: 1; justify-content: center; padding: 10px 8px; font-size: 0.84rem; min-height: 44px; }
+  .action-dock { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 10px; }
+  .vote-group, .nav-group { justify-content: space-between; gap: 6px; }
+  .vote-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 10px 6px;
+    font-size: 0.78rem;
+    min-height: 44px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .nav-group .btn { min-height: 44px; }
   .dna-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

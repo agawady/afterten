@@ -15,7 +15,7 @@ import {
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=12705-ux4";
+} from "./deckEngine.js?v=12705-ux5";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -506,7 +506,14 @@ function getRoomSnapshot() {
 }
 
 function renderStaticI18n() {
-  $("brandTitle").textContent = t("brandName");
+  const brandFullEl = document.querySelector("#brandTitle .brand-full");
+  const brandShortEl = document.querySelector("#brandTitle .brand-short");
+  if (brandFullEl && brandShortEl) {
+    brandFullEl.textContent = t("brandName");
+    brandShortEl.textContent = t("brandNameShort");
+  } else {
+    $("brandTitle").textContent = t("brandName");
+  }
   $("brandSub").textContent = t("brandSub");
   $("langToggleLabel").textContent = state.lang === "en" ? "العربية" : "English";
   $("navFeedbackLabel").textContent = t("navFeedback");
@@ -574,8 +581,10 @@ function renderStaticI18n() {
   });
 
   $("copyInviteLabel").textContent = t("copyInviteBtn");
+  if ($("copyInviteShortLabel")) $("copyInviteShortLabel").textContent = t("copyInviteShortBtn");
   $("playersBtnLabel").textContent = t("playersBtn");
   $("slidersDrawerLabel").textContent = t("slidersDrawerBtn");
+  if ($("slidersDrawerShortLabel")) $("slidersDrawerShortLabel").textContent = t("slidersDrawerShortBtn");
   if ($("liveSlidersHeading")) $("liveSlidersHeading").textContent = t("liveSlidersHeading");
   $("leaveRoomLabel").textContent = state.leaveConfirmPending ? t("confirmLeaveBtn") : t("leaveRoomBtn");
   $("leaveRoomBtn").classList.toggle("btn-confirm-danger", state.leaveConfirmPending);
@@ -2201,8 +2210,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=12705-ux4"),
-      fetch("data/taxonomy.json?v=12705-ux4"),
+      fetch("data/questions.min.json?v=12705-ux5"),
+      fetch("data/taxonomy.json?v=12705-ux5"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();

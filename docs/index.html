@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr" data-tier="3">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AfterTen · بعد العاشرة — Bilingual Hangout Question Deck</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +18,7 @@
       <button id="brandBtn" class="brand" type="button">
         <span class="brand-orb"></span>
         <span class="brand-text">
-          <strong id="brandTitle">AfterTen</strong>
+          <strong id="brandTitle"><span class="brand-full">AfterTen</span><span class="brand-short">AfterTen</span></strong>
           <small id="brandSub">Bilingual Hangout Deck</small>
         </span>
       </button>
@@ -264,16 +264,18 @@
         <div class="room-bar-right">
           <button id="copyInviteBtn" class="btn btn-ghost btn-sm" type="button">
             <span>🔗</span>
-            <span id="copyInviteLabel">Copy Invite Link</span>
+            <span id="copyInviteLabel" class="lbl-desktop">Copy Invite Link</span>
+            <span id="copyInviteShortLabel" class="lbl-mobile">Invite</span>
           </button>
           <button id="togglePlayersBtn" class="btn btn-ghost btn-sm" type="button">
             <span>👥</span>
-            <span id="playersBtnLabel">Players</span>
+            <span id="playersBtnLabel" class="lbl-desktop">Players</span>
             <span id="playersCountBadge" class="badge">1</span>
           </button>
           <button id="toggleSlidersBtn" class="btn btn-ghost btn-sm" type="button">
             <span>🎛️</span>
-            <span id="slidersDrawerLabel">Mood Sliders</span>
+            <span id="slidersDrawerLabel" class="lbl-desktop">Mood Sliders</span>
+            <span id="slidersDrawerShortLabel" class="lbl-mobile">Mood</span>
           </button>
           <button id="leaveRoomBtn" class="btn btn-ghost btn-sm danger-text" type="button">
             <span id="leaveRoomLabel">Leave</span>
@@ -469,6 +471,6 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="js/app.js?v=12705-ux4"></script>
+  <script type="module" src="js/app.js?v=12705-ux5"></script>
 </body>
 </html>
