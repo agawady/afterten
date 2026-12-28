@@ -4,6 +4,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DeckEngine, resolveCardRenderMode } from "../docs/js/deckEngine.js";
+import {
+  buildCompetitionRound,
+  buildFairTargets,
+  compCardKey,
+  computeCompetitionStats,
+  countChoiceEligible,
+  formatCompetitionShareText,
+  normalizeCompKey,
+} from "../docs/js/competitionEngine.js";
 import { PRESETS } from "../docs/js/config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -184,5 +193,96 @@ assert.ok(avgDynShare <= 15, `dynamic share exceeded 15%: ${avgDynShare.toFixed(
 assert.ok(avgCombinedShare <= 26.5, `combined interactive share exceeded 26.5%: ${avgCombinedShare.toFixed(1)}%`);
 
 console.log(`PASS 6: choice_predict OK (${choiceCards.length} live, ${multiModeCards.length} triple-mode, p2=${p2ChoiceCount}/60, p3=${p3ChoiceCount}/60, choiceWeight=${choicePct.toFixed(1)}%).`);
+
+// 7. Competition Mode Engine, Fair Targets, Scoring, Ties & Familiarity Report
+const compPlayers = ["Ahmed", "Sara", "Youssef"];
+const compCfg = { ...chill, selectedTiers: [1, 2, 3, 4], sliders: [...chill.sliders] };
+assert.ok(countChoiceEligible(engine, compCfg) >= 800, "Expected >=800 eligible choice_predict cards for T1-T4");
+
+for (const nPlayers of [3, 4, 5]) {
+  const plist = Array.from({ length: nPlayers }, (_, idx) => `P${idx + 1}`);
+  const rpp = 4;
+  const round = buildCompetitionRound({ engine, cfg: compCfg, players: plist, roundsPerPlayer: rpp, seed: 100 + nPlayers });
+  assert.equal(round.deck.length, nPlayers * rpp, `Expected ${nPlayers * rpp} cards for ${nPlayers}p`);
+  assert.equal(round.targets.length, round.deck.length);
+  assert.ok(round.deck.every((q) => q.has_choice_predict), "Every competition card must have choice_predict");
+  assert.equal(new Set(round.deck.map((q) => q.id)).size, round.deck.length, "Competition round must have 0 duplicate IDs");
+  // Exact fair balance per player
+  const tCounts = {};
+  for (const tg of round.targets) tCounts[tg] = (tCounts[tg] || 0) + 1;
+  for (const p of plist) assert.equal(tCounts[p], rpp, `Player ${p} should be target exactly ${rpp} times`);
+  // No back-to-back repeats
+  for (let i = 1; i < round.targets.length; i++) {
+    assert.notEqual(round.targets[i], round.targets[i - 1], `Back-to-back target repeat at index ${i}`);
+  }
+}
+
+// Simulated 3p x 3r = 9-card scoring check
+const simRound = buildCompetitionRound({ engine, cfg: compCfg, players: compPlayers, roundsPerPlayer: 3, seed: 777 });
+const simIds = simRound.deck.map((q) => q.id);
+const simVotes = {};
+const simRevealed = [];
+// Deterministic pattern:
+// - Ahmed ALWAYS reads Sara right, misses Youssef
+// - Sara ALWAYS reads Ahmed right, misses Youssef
+// - Youssef misses BOTH Ahmed & Sara
+// Result: Ahmed=3, Sara=3 (tie!), Youssef=0; MostFamiliar = Ahmed&Sara (100%); OpenBook = Sara or Ahmed; Hardest = Youssef (0%)
+for (let i = 0; i < simIds.length; i++) {
+  const ck = compCardKey(simIds[i], 1);
+  const tg = simRound.targets[i];
+  simVotes[ck] = {};
+  simRevealed.push(ck);
+  const truth = 0;
+  for (const p of compPlayers) {
+    let pick = truth;
+    if (p !== tg) {
+      if (p === "Ahmed" && tg === "Sara") pick = truth;
+      else if (p === "Sara" && tg === "Ahmed") pick = truth;
+      else pick = 1;
+    }
+    simVotes[ck][normalizeCompKey(p)] = { playerName: p, playerKey: normalizeCompKey(p), choiceIdx: pick };
+  }
+}
+const simStats = computeCompetitionStats({
+  players: compPlayers,
+  deckIds: simIds,
+  targets: simRound.targets,
+  votesByCard: simVotes,
+  revealedCardKeys: simRevealed,
+  roundNum: 1,
+});
+assert.equal(simStats.completedCards, 9);
+assert.equal(simStats.champions.length, 2, "Expected co-champions Ahmed & Sara");
+assert.equal(simStats.leaderboard[0].score, 3);
+assert.equal(simStats.leaderboard[1].score, 3);
+assert.equal(simStats.leaderboard[0].rank, 1);
+assert.equal(simStats.leaderboard[1].rank, 1);
+assert.equal(simStats.leaderboard[2].score, 0);
+assert.equal(simStats.mostFamiliarPair.mutualPct, 100);
+assert.equal(simStats.hardestToRead.name, "Youssef");
+assert.equal(simStats.hardestToRead.pct, 0);
+
+// Unrevealed card exclusion check (partial/early finish)
+const partialStats = computeCompetitionStats({
+  players: compPlayers,
+  deckIds: simIds,
+  targets: simRound.targets,
+  votesByCard: { [compCardKey(simIds[0], 1)]: simVotes[compCardKey(simIds[0], 1)] },
+  revealedCardKeys: [compCardKey(simIds[0], 1)],
+  roundNum: 1,
+});
+assert.equal(partialStats.completedCards, 1);
+
+const shareEn = formatCompetitionShareText({ stats: simStats, roomCode: "TEST99", lang: "en" });
+const shareAr = formatCompetitionShareText({ stats: simStats, roomCode: "TEST99", lang: "ar" });
+assert.ok(shareEn.includes("TEST99") && shareEn.includes("Co-Champions"));
+assert.ok(shareAr.includes("TEST99") && shareAr.includes("أبطال القعدة"));
+
+// Round 2 unseen priority check
+const seenR1 = new Set(simIds);
+const round2 = buildCompetitionRound({ engine, cfg: compCfg, players: compPlayers, roundsPerPlayer: 3, excludeIds: seenR1, seed: 888 });
+assert.ok(round2.deck.every((q) => !seenR1.has(q.id)), "Round 2 should pick 100% fresh unseen cards");
+
+console.log(`PASS 7: Competition engine OK (3p/4p/5p fair rotation, exact scoring & tie ranks, awards, matrix, share text, Round 2 unseen).`);
 
 console.log("\nALL RANDOMIZATION & STEERING TESTS PASSED!");

@@ -9,15 +9,15 @@
 
 | Metric | Value |
 | :--- | :--- |
-| **Live Production Questions** | **`12,705`** (single-row multi-mode! EN + Light Modern Arabic `الفصحى الخفيفة العصرية`, 100% bilingual parity) |
-| **Global Mean Quality Score** | **`89.61 / 100`** (latest `choice_predict` Pro double-check: **`94.97`** quality / **`94.61`** balance / **`96.28`** Arabic!) |
-| **Interactive Dynamic Cards** | **`2,699`** (`predict1` 2+: **`1,415`**, `vs2` 3+: **`610`**, `spotlight2` 3+: **`322`**, `rank3` 4+: **`352`**) |
-| **Unified `choice_predict` Cards** | **`1,568`** (**ALL triple-mode** — zero duplicate rows! `T1: 331`, `T2: 316`, `T3: 281`, `T4: 333`, `T5: 307`) |
+| **Live Production Questions** | **`13,279`** (single-row multi-mode! EN + Light Modern Arabic `الفصحى الخفيفة العصرية`, 100% bilingual parity) |
+| **Global Mean Quality Score** | **`89.85 / 100`** (latest Competition Pack Pro double-check: **`95.00`** quality / **`94.74`** balance / **`96.09`** Arabic!) |
+| **Interactive Dynamic Cards** | **`3,273`** (`predict1` 2+: **`1,989`**, `vs2` 3+: **`610`**, `spotlight2` 3+: **`322`**, `rank3` 4+: **`352`**) |
+| **Unified `choice_predict` Cards** | **`2,142`** (**ALL triple-mode** — zero duplicate rows! Includes `+574` Competition Wave cards across `have_ever`, `taste_habits`, `social_truths`, `life_priorities`) |
 | **Quarantined Silly/Off-Vibe Cards** | **`2,000`** isolated safely in local `data/quarantined_silly_questions.sqlite` (NOT live) |
 | **Unique Root Domains** | **`268`** |
-| **Web Bundle (`docs/data/questions.min.json`)** | `11,496,219` bytes (`?v=12705-clean`, `Cache-Control: no-cache`) |
+| **Web Bundle (`docs/data/questions.min.json`)** | `12,054,610` bytes (`?v=13279-comp1`, `Cache-Control: no-cache`) |
 | **Invariants** | `json_leaks = 0`, `none_leaks = 0`, `esc_quote_leaks = 0`, `broken_placeholders = 0`, `broken_choice_cards = 0`, `cliche_leaks = 0`, `arabic_antipattern_leaks = 0` |
-| **Latest Git Milestone** | Full-corpus **Natural Arabic & Anti-Overdetail Polish Sweep** (`8,551` cards polished in-place!) on `agawady/afterten` (`main`) |
+| **Latest Git Milestone** | **Competition Mode (`🏆 Who Knows Who Best?` / `مسابقة مين فاهم مين؟`)** + End-of-Round Familiarity Report + `+574` new triple-mode Competition cards (`95.00/100`) on `agawady/afterten` (`main`) |
 
 ### Live Breakdown by Boundary Tier
 | Tier | Slug | Count |
@@ -95,7 +95,8 @@
 | `docs/index.html` | 3-step room setup, multi-select `T1`–`T5`, `Player-Name Matchups` toggle, live room card stage, Players drawer, Mood Sliders drawer, Feedback modal, Tier 5 confirmation modal. |
 | `docs/css/styles.css` | Dark glassmorphic UI, RTL/LTR bilingual styling, tier accent colors, `.player-name-pill` highlights. |
 | `docs/js/config.js` | `BOUNDARY_META`, `SLIDER_META`, `PLAY_STYLES`, `PRESETS`, `CATEGORY_LABELS`, `RELATIONSHIP_LABELS`, `THEME_LABELS`, `MECHANIC_LABELS`, `DISLIKE_REASONS`, full EN/AR `I18N`. |
-| `docs/js/deckEngine.js` | **Efraimidis-Spirakis weighted random sampling without replacement**, **3 strict buckets** (`unseen` → `seen` → `disliked`), 4 sub-pools (`choice`, `dyn`, `themed`, `uni`), weighted **`resolveCardRenderMode()`** (favors `choice_predict` at ~72% on triple-mode cards), **anti-clump spacing**, dynamic auto-gating (`<2`: none, `2`: `predict1`/`choice_predict`, `3`: adds `vs2`/`spotlight2`, `4+`: adds `rank3`). |
+| `docs/js/competitionEngine.js` | Pure deterministic Competition Mode engine (`buildCompetitionRound`, `buildFairTargets`, `compCardKey`, `computeCompetitionStats`, `formatCompetitionShareText`). |
+| `docs/js/deckEngine.js` | **Efraimidis-Spirakis weighted random sampling without replacement**, **3 strict buckets** (`unseen` → `seen` → `disliked`), 4 sub-pools (`choice`, `dyn`, `themed`, `uni`), weighted **`resolveCardRenderMode()`** (favors `choice_predict` at ~78% on triple-mode cards), **anti-clump spacing**, dynamic auto-gating (`<2`: none, `2`: `predict1`/`choice_predict`, `3`: adds `vs2`/`spotlight2`, `4+`: adds `rank3`). |
 | `docs/js/roomSync.js` | **Firebase Cloud Firestore** real-time room sync (`ownerUid`, atomic unique names, `activeCardNames`, `activeRenderMode`, `choiceRevealedCardKey`, **`choiceVotes` secret-voting listener + `submitChoiceVote()`**) + PeerJS WebRTC fallback. |
 | `docs/js/firebaseConfig.js` & `firebaseClient.js` | Firebase Spark `$0` project config (`afterten-app`) + Anonymous Auth + Arabic/English player key normalization. |
 | `docs/js/feedbackStore.js` | Records `👍`/`👎` (+ reason)/`⏭️` to Cloud Firestore `feedback/` AND browser `localStorage`; supports JSON/CSV export and 1-click GitHub Issue submission. |
@@ -119,6 +120,7 @@
 12. **Wave 13k — Player-Familiarity (`predict1` 2+) & Non-Cliché Philosophical/Internet Dilemmas (`+1,470`, strict `>= 92/100`):** Added first-class **`predict1`** single-player mode (`2+` players auto-gating!) + `75` micro-themed `Pro` batches (`3,000` raw) → dual-corpus ONNX dedupe (`2,388`) → `48` `Pro` Editors (`838` REJECT = `35.1%`) → second-pass dedupe (`+1,470`, `new_avg_q = 94.19`) → **`12,705` live (`avg_q = 89.61`, `2,062` dynamic [`778` `predict1`])**!
 13. **Unified Multi-Mode **"Guess My Choice" (`choice_predict`)** Enrichment (`1,568` triple-mode rows, `0` duplicates!):** Migrated 4 columns (`choice_prompt_en/ar`, `choice_options_en/ar`) on `questions` + added Firestore `rooms/{code}/choiceVotes` secret-voting & simultaneous auto-reveal UI + weighted `resolveCardRenderMode()` (tuned in `720243c` to ~`14.3%` `choice_predict` + `10.8%` `dynamic` = **`25.2%`** combined interactive).
 14. **Full-Corpus 12,705-Card Natural Arabic & Anti-Overdetail Polish Sweep (`8,551` rewritten in-place!):** Audited ALL `12,705` live cards across `128` chunks (`11` waves × `12` `model="pro"` Editors). Applied **`8,551` validated rewrites** (`7,379` `stiff_arabic`, `971` `both`, `201` `over_detailed`; `6,486` `text_ar`, `3,900` `follow_up_ar`, `2,603` `twist_variant_ar`, `1,360` `dynamic_text_ar`, `1,218` `text_en`, `588` `choice_prompt_ar`, `416` `dynamic_text_en`, `136` `choice_prompt_en`, `33` `choice_options_en/ar`). Avg length dropped EN `16.75 → 16.18` / AR `15.12 → 14.28`. `0` cards flagged unsalvageable (`quarantined_overdetailed=0`, side-DB pipeline ready in `scripts/apply_polish_sweep.py`). Re-embedded `1,218` changed `text_en` vectors + rebuilt FTS/clusters!
+15. **Competition Mode (`🏆 Who Knows Who Best?`) + `+574` New Triple-Mode Quiz Cards (`13,279` live!):** Generated `900` raw (`30` `Pro` batches across `have_ever`, `taste_habits`, `social_truths`, `life_priorities`) → dual-corpus ONNX dedupe (`660`) → `19` `Pro` Critics (`APPROVE=4, POLISH=591, REJECT=65`) → second-pass dedupe (`+574`, **`95.00/100` quality / `94.74` balance / `96.09` Arabic**; `choice_predict`: `1,568 → 2,142`; total live: **`13,279`**, `avg_q = 89.85`). Built opt-in 3+ player Competition Mode (`competitionEngine.js`, Lobby, fair round-robin targeting, live `🏆 Scores` drawer, End-of-Round Familiarity Report w/ Champion, Leaderboard, Most/Least Familiar Pair, Open Book, Mystery Box, Pairwise Matrix, WhatsApp summary share, Replay Round, Switch to Hangout).
 
 ---
 

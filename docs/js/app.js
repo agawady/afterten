@@ -1,21 +1,30 @@
 import {
   BOUNDARY_META,
   CATEGORY_LABELS,
+  COMPETITION_LENGTHS,
   DISLIKE_REASONS,
   I18N,
   MECHANIC_LABELS,
   PLAY_STYLES,
   PRESETS,
   RELATIONSHIP_LABELS,
+  ROOM_MODES,
   SLIDER_META,
   THEME_LABELS,
 } from "./config.js";
+import {
+  buildCompetitionRound,
+  compCardKey,
+  computeCompetitionStats,
+  countChoiceEligible,
+  formatCompetitionShareText,
+} from "./competitionEngine.js?v=13279-comp1";
 import {
   DeckEngine,
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=12705-ux5";
+} from "./deckEngine.js?v=13279-comp1";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -105,6 +114,14 @@ function saveActiveSession() {
       activeRenderMode: r.activeRenderMode || "standard",
       choiceRevealedCardKey: r.choiceRevealedCardKey || "",
       deckIds: r.deck.slice(0, 80).map((q) => q.id),
+      roomMode: r.cfg?.roomMode || "hangout",
+      roundsPerPlayer: Number(r.cfg?.roundsPerPlayer || 4),
+      competitionStarted: Boolean(r.competitionStarted),
+      competitionFinished: Boolean(r.competitionFinished),
+      competitionRoundNum: Number(r.competitionRoundNum || 1),
+      competitionDeckIds: Array.isArray(r.competitionDeckIds) ? r.competitionDeckIds : [],
+      competitionTargets: Array.isArray(r.competitionTargets) ? r.competitionTargets : [],
+      competitionRevealedKeys: Array.isArray(r.competitionRevealedKeys) ? r.competitionRevealedKeys : [],
       savedAt: Date.now(),
     };
     // Per-tab identity (isolated across tabs, survives hard refresh!)
@@ -224,6 +241,8 @@ const state = {
     selectedTiers: [...PRESETS[0].selectedTiers],
     playStyle: "everyone_answers",
     presetId: "chill_hangout",
+    roomMode: "hangout",
+    roundsPerPlayer: 4,
     sliders: [...PRESETS[0].sliders],
     categories: [],
     themes: [],
@@ -250,6 +269,12 @@ const state = {
     activeRenderMode: "standard",
     choiceRevealedCardKey: "",
     choiceVotesByCard: {},
+    competitionStarted: false,
+    competitionFinished: false,
+    competitionRoundNum: 1,
+    competitionDeckIds: [],
+    competitionTargets: [],
+    competitionRevealedKeys: [],
     localVotingAs: "",
     myName: "",
     hasSeenSelfInRoster: false,
@@ -365,7 +390,7 @@ const roomSync = createRoomSync({
   },
   onChoiceVotesChange(votesByCard) {
     state.room.choiceVotesByCard = votesByCard || {};
-    if (state.view === "room" && state.room.activeRenderMode === "choice_predict") {
+    if (state.view === "room" && (state.room.activeRenderMode === "choice_predict" || state.room.cfg?.roomMode === "competition")) {
       renderRoomView();
     }
   },
@@ -431,6 +456,25 @@ function applyHostSnapshot(p) {
   if (p.choiceVotesByCard && typeof p.choiceVotesByCard === "object") {
     r.choiceVotesByCard = p.choiceVotesByCard;
   }
+  if (typeof p.roomMode === "string" && r.cfg) {
+    r.cfg.roomMode = p.roomMode === "competition" ? "competition" : "hangout";
+  }
+  if (typeof p.roundsPerPlayer === "number" && r.cfg) {
+    r.cfg.roundsPerPlayer = p.roundsPerPlayer;
+  }
+  if (typeof p.competitionStarted === "boolean") r.competitionStarted = p.competitionStarted;
+  if (typeof p.competitionFinished === "boolean") r.competitionFinished = p.competitionFinished;
+  if (typeof p.competitionRoundNum === "number" && p.competitionRoundNum > 0) {
+    r.competitionRoundNum = p.competitionRoundNum;
+  }
+  if (Array.isArray(p.competitionDeckIds) && p.competitionDeckIds.length > 0 && state.engine) {
+    r.competitionDeckIds = p.competitionDeckIds;
+    if (r.cfg?.roomMode === "competition") {
+      r.deck = p.competitionDeckIds.map((id) => state.engine.byId.get(id)).filter(Boolean);
+    }
+  }
+  if (Array.isArray(p.competitionTargets)) r.competitionTargets = p.competitionTargets;
+  if (Array.isArray(p.competitionRevealedKeys)) r.competitionRevealedKeys = p.competitionRevealedKeys;
 
   // Authoritative card sync via currentCardId so everyone sees the exact same card instantly
   let nextIdx = typeof p.cardIdx === "number" ? p.cardIdx : r.cardIdx;
@@ -438,7 +482,7 @@ function applyHostSnapshot(p) {
     const idxInDeck = r.deck.findIndex((q) => q.id === p.currentCardId);
     if (idxInDeck >= 0) {
       nextIdx = idxInDeck;
-    } else {
+    } else if (r.cfg?.roomMode !== "competition") {
       const exactQ = state.engine.byId.get(p.currentCardId);
       if (exactQ) {
         r.deck[nextIdx] = exactQ;
@@ -459,9 +503,17 @@ function applyHostSnapshot(p) {
 }
 
 function getCardKey(q) {
+  if (!q || !q.id) return "";
+  if (state.room.cfg?.roomMode === "competition") {
+    return compCardKey(q.id, state.room.competitionRoundNum || 1);
+  }
   // Always key Firestore choiceVotes strictly by question ID (never local deck index)
   // so host & guests share the exact same vote bucket regardless of local deck ordering!
-  return q && q.id ? String(q.id) : "";
+  return String(q.id);
+}
+
+function isCompetitionMode() {
+  return state.room.cfg?.roomMode === "competition";
 }
 
 function prepareCardPresentation(q, cardIdx) {
@@ -470,6 +522,15 @@ function prepareCardPresentation(q, cardIdx) {
     r.activeRenderMode = "standard";
     r.activeCardNames = [];
     r.choiceRevealedCardKey = "";
+    return;
+  }
+  if (r.cfg?.roomMode === "competition") {
+    r.activeRenderMode = "choice_predict";
+    const tg = r.competitionTargets[cardIdx];
+    r.activeCardNames = tg ? [tg] : pickCardPlayerNames(r.players, r.cfg?.seed || 42, q.id, 1, cardIdx);
+    const ck = compCardKey(q.id, r.competitionRoundNum || 1);
+    r.choiceRevealedCardKey = (r.competitionRevealedKeys || []).includes(ck) ? ck : "";
+    r.localVotingAs = r.myName;
     return;
   }
   const mode = resolveCardRenderMode(q, r.cfg, r.players.length, r.cfg?.seed || 42, cardIdx);
@@ -502,6 +563,14 @@ function getRoomSnapshot() {
     activePlayerIdx: r.activePlayerIdx,
     showFollowUp: r.showFollowUp,
     showTwist: r.showTwist,
+    roomMode: r.cfg?.roomMode || "hangout",
+    roundsPerPlayer: Number(r.cfg?.roundsPerPlayer || 4),
+    competitionStarted: Boolean(r.competitionStarted),
+    competitionFinished: Boolean(r.competitionFinished),
+    competitionRoundNum: Number(r.competitionRoundNum || 1),
+    competitionDeckIds: Array.isArray(r.competitionDeckIds) ? r.competitionDeckIds : [],
+    competitionTargets: Array.isArray(r.competitionTargets) ? r.competitionTargets : [],
+    competitionRevealedKeys: Array.isArray(r.competitionRevealedKeys) ? r.competitionRevealedKeys : [],
   };
 }
 
@@ -583,6 +652,27 @@ function renderStaticI18n() {
   $("copyInviteLabel").textContent = t("copyInviteBtn");
   if ($("copyInviteShortLabel")) $("copyInviteShortLabel").textContent = t("copyInviteShortBtn");
   $("playersBtnLabel").textContent = t("playersBtn");
+  if ($("scoresBtnLabel")) $("scoresBtnLabel").textContent = t("scoresBtn");
+  if ($("scoresDrawerTitle")) $("scoresDrawerTitle").textContent = t("scoresDrawerTitle");
+  if ($("endCompetitionEarlyBtn")) $("endCompetitionEarlyBtn").textContent = t("endShowReportBtn");
+  if ($("roomModeLabel")) $("roomModeLabel").textContent = t("roomModeLabel");
+  if ($("compLengthLabel")) $("compLengthLabel").textContent = t("compLengthLabel");
+  if ($("compLobbyBadge")) $("compLobbyBadge").textContent = t("compLobbyBadge");
+  if ($("compLobbyTitle")) $("compLobbyTitle").textContent = t("compLobbyTitle");
+  if ($("compLobbySub")) $("compLobbySub").textContent = t("compLobbySub");
+  if ($("compLobbyShareLabel")) $("compLobbyShareLabel").textContent = t("soloShareBtn");
+  if ($("compLobbyAddInput")) $("compLobbyAddInput").placeholder = t("addPlayerPlaceholder");
+  if ($("compLobbyAddBtn")) $("compLobbyAddBtn").textContent = t("addPlayerBtn");
+  if ($("compLobbyLengthLabel")) $("compLobbyLengthLabel").textContent = t("compLengthLabel");
+  if ($("compStartBtn")) $("compStartBtn").textContent = t("compStartBtn");
+  if ($("compReportBadge")) $("compReportBadge").textContent = t("compReportBadge");
+  if ($("compLeaderboardTitle")) $("compLeaderboardTitle").textContent = t("compLeaderboardTitle");
+  if ($("compAwardsTitle")) $("compAwardsTitle").textContent = t("compAwardsTitle");
+  if ($("compMatrixTitle")) $("compMatrixTitle").textContent = t("compMatrixTitle");
+  if ($("compMatrixSub")) $("compMatrixSub").textContent = t("compMatrixSub");
+  if ($("compCopyResultsBtn")) $("compCopyResultsBtn").textContent = t("compCopyResultsBtn");
+  if ($("compPlayAgainBtn")) $("compPlayAgainBtn").textContent = t("compPlayAgainBtn");
+  if ($("compSwitchHangoutBtn")) $("compSwitchHangoutBtn").textContent = t("compSwitchHangoutBtn");
   $("slidersDrawerLabel").textContent = t("slidersDrawerBtn");
   if ($("slidersDrawerShortLabel")) $("slidersDrawerShortLabel").textContent = t("slidersDrawerShortBtn");
   if ($("liveSlidersHeading")) $("liveSlidersHeading").textContent = t("liveSlidersHeading");
@@ -686,16 +776,20 @@ function formatTiersCompact(tiers) {
 function updateCreateMatchCounter() {
   if (!state.engine) return;
   const cfg = state.createCfg;
-  const matches = state.engine.countMatches(cfg);
+  const isComp = cfg.roomMode === "competition";
+  const matches = isComp ? countChoiceEligible(state.engine, cfg) : state.engine.countMatches(cfg);
   $("matchCounterPill").textContent = matches.toLocaleString();
+  $("matchingCardsLabel").textContent = isComp ? t("compCardsReadySuffix") : t("matchingCardsLabel");
 
   const tiersText = formatTiersCompact(cfg.selectedTiers);
-  $("tiersSummaryBadge").textContent = `${tiersText} · ${matches.toLocaleString()} ${t("matchingCardsLabel")}`;
+  $("tiersSummaryBadge").textContent = `${tiersText} · ${matches.toLocaleString()} ${isComp ? t("compCardsReadySuffix") : t("matchingCardsLabel")}`;
 
   const preset = PRESETS.find((p) => p.id === cfg.presetId);
-  const vibeText = preset
-    ? `${preset.icon} ${state.lang === "ar" ? preset.ar : preset.en}`
-    : `🎛️ ${t("customVibeLabel")}`;
+  const vibeText = isComp
+    ? `🏆 ${state.lang === "ar" ? "مسابقة" : "Competition"}`
+    : preset
+      ? `${preset.icon} ${state.lang === "ar" ? preset.ar : preset.en}`
+      : `🎛️ ${t("customVibeLabel")}`;
   $("launchSummaryText").textContent = `${vibeText} · ${tiersText}`;
 
   const rel = RELATIONSHIP_LABELS.find((r) => r.id === cfg.relationship);
@@ -743,6 +837,56 @@ function renderCreateView() {
       renderCreateView();
     });
     relWrap.appendChild(btn);
+  }
+
+  // Room Mode segmented selector (Hangout Deck default vs Competition Mode 3+)
+  const modeWrap = $("roomModeGrid");
+  if (modeWrap) {
+    modeWrap.innerHTML = "";
+    let activeMode = ROOM_MODES[0];
+    for (const rm of ROOM_MODES) {
+      const isActive = (cfg.roomMode || "hangout") === rm.id;
+      if (isActive) activeMode = rm;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `playstyle-seg-btn ${isActive ? "active" : ""}`;
+      const badge = rm.id === "hangout"
+        ? `<span class="default-badge">${t("defaultBadge")}</span>`
+        : `<span class="preset-tier-pill">${t("compMinPlayersBadge")}</span>`;
+      btn.innerHTML = `<span>${rm.icon} ${state.lang === "ar" ? rm.ar : rm.en}</span>${badge}`;
+      btn.addEventListener("click", () => {
+        cfg.roomMode = rm.id;
+        renderCreateView();
+      });
+      modeWrap.appendChild(btn);
+    }
+    $("roomModeDescHint").textContent = state.lang === "ar" ? activeMode.descAr : activeMode.descEn;
+  }
+
+  const isCompCfg = (cfg.roomMode || "hangout") === "competition";
+  if ($("compLengthField")) $("compLengthField").classList.toggle("hidden", !isCompCfg);
+  if ($("playStyleField")) $("playStyleField").classList.toggle("hidden", isCompCfg);
+  if ($("createPlayerNamesRow")) $("createPlayerNamesRow").classList.toggle("hidden", isCompCfg);
+
+  if (isCompCfg && $("compLengthGrid")) {
+    const lenWrap = $("compLengthGrid");
+    lenWrap.innerHTML = "";
+    const curRpp = Number(cfg.roundsPerPlayer || 4);
+    for (const cl of COMPETITION_LENGTHS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `playstyle-seg-btn ${curRpp === cl.id ? "active" : ""}`;
+      btn.textContent = `${cl.icon} ${state.lang === "ar" ? cl.ar : cl.en}`;
+      btn.addEventListener("click", () => {
+        cfg.roundsPerPlayer = cl.id;
+        renderCreateView();
+      });
+      lenWrap.appendChild(btn);
+    }
+    $("compLengthHint").textContent = t("compLengthHint")
+      .replace("{rpp}", String(curRpp))
+      .replace("{total}", String(curRpp * 3))
+      .replace("{players}", "3");
   }
 
   // Multi-select Comfort Tier buttons
@@ -900,16 +1044,28 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
     ...sourceCfg,
     selectedTiers: [...(sourceCfg.selectedTiers || [1, 2, 3])],
     playStyle: sourceCfg.playStyle || "everyone_answers",
+    roomMode: initialPayload?.roomMode || sourceCfg.roomMode || "hangout",
+    roundsPerPlayer: Number(initialPayload?.roundsPerPlayer || sourceCfg.roundsPerPlayer || 4),
     sliders: [...sourceCfg.sliders],
     categories: [...(sourceCfg.categories || [])],
     themes: [...(sourceCfg.themes || [])],
   };
 
+  const isComp = normalizedCfg.roomMode === "competition";
+  let competitionDeckIds = Array.isArray(initialPayload?.competitionDeckIds) ? [...initialPayload.competitionDeckIds] : [];
+  let competitionTargets = Array.isArray(initialPayload?.competitionTargets) ? [...initialPayload.competitionTargets] : [];
+  let competitionStarted = Boolean(initialPayload?.competitionStarted);
+  let competitionFinished = Boolean(initialPayload?.competitionFinished);
+  let competitionRoundNum = Number(initialPayload?.competitionRoundNum || 1);
+  let competitionRevealedKeys = Array.isArray(initialPayload?.competitionRevealedKeys) ? [...initialPayload.competitionRevealedKeys] : [];
+
   let deck = [];
-  if (Array.isArray(savedDeckIds) && savedDeckIds.length > 0) {
+  if (isComp && competitionDeckIds.length > 0) {
+    deck = competitionDeckIds.map((id) => state.engine.byId.get(id)).filter(Boolean);
+  } else if (Array.isArray(savedDeckIds) && savedDeckIds.length > 0) {
     deck = savedDeckIds.map((id) => state.engine.byId.get(id)).filter(Boolean);
   }
-  if (deck.length < 10) {
+  if (!isComp && deck.length < 10) {
     deck = state.engine.buildDeck(normalizedCfg, {
       deckSize: 60,
       excludeIds: isHost ? state.seenIds : new Set(),
@@ -919,11 +1075,11 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
   }
 
   let startIdx = typeof initialPayload?.cardIdx === "number" ? initialPayload.cardIdx : 0;
-  if (initialPayload?.currentCardId) {
+  if (initialPayload?.currentCardId && deck.length > 0) {
     const foundIdx = deck.findIndex((q) => q.id === initialPayload.currentCardId);
     if (foundIdx >= 0) {
       startIdx = foundIdx;
-    } else {
+    } else if (!isComp) {
       const exactQ = state.engine.byId.get(initialPayload.currentCardId);
       if (exactQ) {
         startIdx = Math.max(0, Math.min(deck.length - 1, startIdx));
@@ -931,7 +1087,7 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
       }
     }
   }
-  startIdx = Math.max(0, Math.min(deck.length - 1, startIdx));
+  startIdx = deck.length > 0 ? Math.max(0, Math.min(deck.length - 1, startIdx)) : 0;
   if (deck[startIdx]?.id) markQuestionSeen(deck[startIdx].id);
 
   state.leaveConfirmPending = false;
@@ -947,7 +1103,9 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
     deck,
     cardIdx: startIdx,
     displayCardIdx: typeof initialPayload?.cardIdx === "number" ? initialPayload.cardIdx : startIdx,
-    displayDeckLength: typeof initialPayload?.deckLength === "number" && initialPayload.deckLength > 0 ? initialPayload.deckLength : deck.length,
+    displayDeckLength: isComp && competitionDeckIds.length > 0
+      ? competitionDeckIds.length
+      : (typeof initialPayload?.deckLength === "number" && initialPayload.deckLength > 0 ? initialPayload.deckLength : deck.length),
     players: isHost
       ? (Array.isArray(initialPayload?.players) && initialPayload.players.length ? initialPayload.players : [myName])
       : (initialPayload?.players || [normalizedCfg.hostName || "Owner", myName].filter((v, i, a) => v && a.indexOf(v) === i)),
@@ -956,9 +1114,15 @@ function openRoom({ code, cfg, myName, isHost, initialPayload = null, syncMode =
       : (isHost ? [{ name: myName, nameKey: normalizePlayerKey(myName), isOwner: true, isLocal: false }] : []),
     activePlayerIdx: initialPayload?.activePlayerIdx || 0,
     activeCardNames: Array.isArray(initialPayload?.activeCardNames) ? initialPayload.activeCardNames : [],
-    activeRenderMode: initialPayload?.activeRenderMode || "standard",
+    activeRenderMode: isComp ? "choice_predict" : (initialPayload?.activeRenderMode || "standard"),
     choiceRevealedCardKey: initialPayload?.choiceRevealedCardKey || "",
     choiceVotesByCard: initialPayload?.choiceVotesByCard && typeof initialPayload.choiceVotesByCard === "object" ? initialPayload.choiceVotesByCard : {},
+    competitionStarted,
+    competitionFinished,
+    competitionRoundNum,
+    competitionDeckIds,
+    competitionTargets,
+    competitionRevealedKeys,
     localVotingAs: myName,
     myName,
     hasSeenSelfInRoster: isHost || Boolean(initialPayload?.players?.some((p) => normalizePlayerKey(p) === normalizePlayerKey(myName))),
@@ -1007,8 +1171,14 @@ function renderSyncAndPermissions() {
     el.textContent = t("syncLocal");
   }
 
-  $("toggleSlidersBtn").classList.toggle("hidden", !isAdmin);
-  if (!isAdmin) $("slidersDrawer").classList.add("hidden");
+  const isComp = isCompetitionMode();
+  $("toggleSlidersBtn").classList.toggle("hidden", !isAdmin || isComp);
+  if (!isAdmin || isComp) $("slidersDrawer").classList.add("hidden");
+  $("toggleScoresBtn").classList.toggle("hidden", !(isComp && r.competitionStarted));
+  if (!(isComp && r.competitionStarted)) $("scoresDrawer").classList.add("hidden");
+  if ($("endCompetitionEarlyBtn")) {
+    $("endCompetitionEarlyBtn").classList.toggle("hidden", !(isAdmin && isComp && r.competitionStarted && !r.competitionFinished));
+  }
   $("addPlayerForm").classList.toggle("hidden", !isAdmin);
 
   $("ownerNavGroup").classList.toggle("hidden", !isAdmin);
@@ -1026,7 +1196,7 @@ function renderSyncAndPermissions() {
     guestBanner.classList.add("hidden");
   }
 
-  const showSoloInvite = isAdmin && r.isHost && r.players.length <= 1 && !r.inviteDismissed;
+  const showSoloInvite = !isComp && isAdmin && r.isHost && r.players.length <= 1 && !r.inviteDismissed;
   $("soloInviteBanner").classList.toggle("hidden", !showSoloInvite);
   $("soloInviteCode").textContent = r.code;
 }
@@ -1192,53 +1362,418 @@ function renderRoomSliders() {
   }
 }
 
+function getCurrentCompetitionStats() {
+  const r = state.room;
+  return computeCompetitionStats({
+    players: r.players,
+    deckIds: r.competitionDeckIds || r.deck.map((q) => q.id),
+    targets: r.competitionTargets || [],
+    votesByCard: r.choiceVotesByCard || {},
+    revealedCardKeys: r.competitionRevealedKeys || [],
+    roundNum: r.competitionRoundNum || 1,
+  });
+}
+
+function renderLeaderboardRows(container, stats) {
+  if (!container) return;
+  container.textContent = "";
+  if (!stats.leaderboard.length || stats.completedCards === 0) {
+    const empty = document.createElement("p");
+    empty.className = "muted tiny-text";
+    empty.textContent = t("compNoVotesYet");
+    container.appendChild(empty);
+    return;
+  }
+  const maxScore = Math.max(1, stats.leaderboard[0].score);
+  for (const row of stats.leaderboard) {
+    const wrap = document.createElement("div");
+    wrap.className = `lb-row ${row.rank === 1 && row.score > 0 ? "is-leader" : ""}`;
+    const medal = row.rank === 1 && row.score > 0 ? "🥇" : row.rank === 2 ? "🥈" : row.rank === 3 ? "🥉" : `#${row.rank}`;
+
+    const top = document.createElement("div");
+    top.className = "lb-row-top";
+    const left = document.createElement("div");
+    left.className = "lb-name-wrap";
+    const rk = document.createElement("span");
+    rk.className = "lb-rank";
+    rk.textContent = medal;
+    const nm = document.createElement("strong");
+    nm.textContent = row.name;
+    left.appendChild(rk);
+    left.appendChild(nm);
+
+    const right = document.createElement("div");
+    right.className = "lb-score-wrap";
+    right.textContent = `${row.score} ${t("compPtsLabel")} · ${row.accuracy}%`;
+    top.appendChild(left);
+    top.appendChild(right);
+
+    const barBg = document.createElement("div");
+    barBg.className = "lb-bar-bg";
+    const barFill = document.createElement("div");
+    barFill.className = "lb-bar-fill";
+    barFill.style.width = `${Math.max(4, Math.round((row.score / maxScore) * 100))}%`;
+    barBg.appendChild(barFill);
+
+    wrap.appendChild(top);
+    wrap.appendChild(barBg);
+    container.appendChild(wrap);
+  }
+}
+
+function renderCompetitionLobby() {
+  const r = state.room;
+  const isAdmin = canControlRoom();
+  const lobby = $("competitionLobby");
+  if (!lobby) return;
+  lobby.classList.remove("hidden");
+
+  $("compLobbyCode").textContent = r.code;
+  const count = r.players.length;
+  const ready = count >= 3;
+  const rpp = Number(r.cfg?.roundsPerPlayer || 4);
+  const banner = $("compReadinessBanner");
+  banner.className = `comp-readiness-bar ${ready ? "is-ready" : ""}`;
+  banner.textContent = ready
+    ? t("compReadyToStart").replace("{count}", String(count)).replace("{total}", String(count * rpp))
+    : t("compNeedPlayers").replace("{count}", String(count)).replace("{missing}", String(3 - count));
+
+  const roster = $("compLobbyRoster");
+  roster.textContent = "";
+  for (const name of r.players) {
+    const isOwner = normalizePlayerKey(name) === normalizePlayerKey(r.ownerName);
+    const wrap = document.createElement("span");
+    wrap.className = "player-chip-wrap";
+    const pill = document.createElement("span");
+    pill.className = `player-chip ${isOwner ? "active" : ""}`;
+    pill.textContent = `${isOwner ? "👑 " : ""}${name}`;
+    wrap.appendChild(pill);
+    if (isAdmin && !isOwner) {
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "player-remove-btn";
+      rmBtn.setAttribute("aria-label", `Remove ${name}`);
+      rmBtn.textContent = "✕";
+      rmBtn.addEventListener("click", async () => {
+        r.players = r.players.filter((p) => p !== name);
+        r.playerMeta = (r.playerMeta || []).filter((m) => m.name !== name);
+        if (typeof roomSync.removePlayer === "function" && r.isHost) {
+          await roomSync.removePlayer(name);
+        }
+        showToast(t("playerRemovedToast").replace("{name}", name));
+        renderRoomView();
+      });
+      wrap.appendChild(rmBtn);
+    }
+    roster.appendChild(wrap);
+  }
+
+  $("compLobbyAddForm").classList.toggle("hidden", !isAdmin);
+  $("compLobbyLengthWrap").classList.toggle("hidden", !isAdmin);
+  if (isAdmin) {
+    const lenGrid = $("compLobbyLengthGrid");
+    lenGrid.textContent = "";
+    for (const cl of COMPETITION_LENGTHS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `playstyle-seg-btn ${rpp === cl.id ? "active" : ""}`;
+      btn.textContent = `${cl.icon} ${state.lang === "ar" ? cl.ar : cl.en}`;
+      btn.addEventListener("click", () => {
+        r.cfg.roundsPerPlayer = cl.id;
+        saveActiveSession();
+        if (r.isHost) roomSync.broadcastState(getRoomSnapshot());
+        renderCompetitionLobby();
+      });
+      lenGrid.appendChild(btn);
+    }
+  }
+
+  const startBtn = $("compStartBtn");
+  startBtn.classList.toggle("hidden", !isAdmin);
+  startBtn.disabled = !ready;
+
+  const waitMsg = $("compGuestWaitMsg");
+  waitMsg.classList.toggle("hidden", isAdmin);
+  if (!isAdmin) {
+    waitMsg.textContent = ready
+      ? t("compWaitingOwnerStart").replace("{owner}", r.ownerName)
+      : t("compWaitingOwnerNeedPlayers").replace("{count}", String(count));
+  }
+}
+
+function renderCompetitionReport() {
+  const r = state.room;
+  const isAdmin = canControlRoom();
+  const report = $("competitionReport");
+  if (!report) return;
+  report.classList.remove("hidden");
+
+  const stats = getCurrentCompetitionStats();
+  $("compChampionLabel").textContent = stats.champions.length > 1 ? t("compChampionTie") : t("compChampionSingle");
+  $("compChampionNames").textContent = stats.champions.length ? stats.champions.join(" & ") : "—";
+  $("compCompletedMeta").textContent = t("compCompletedMeta")
+    .replace("{done}", String(stats.completedCards))
+    .replace("{total}", String(stats.totalCards))
+    .replace("{code}", r.code);
+
+  renderLeaderboardRows($("compLeaderboardList"), stats);
+
+  const awards = $("compAwardsGrid");
+  awards.textContent = "";
+  const makeAward = (icon, title, main, sub, cls) => {
+    const card = document.createElement("div");
+    card.className = `award-card ${cls || ""}`;
+    const hd = document.createElement("div");
+    hd.className = "award-head";
+    hd.textContent = `${icon} ${title}`;
+    const val = document.createElement("div");
+    val.className = "award-value";
+    val.textContent = main;
+    const desc = document.createElement("div");
+    desc.className = "muted tiny-text";
+    desc.textContent = sub;
+    card.appendChild(hd);
+    card.appendChild(val);
+    card.appendChild(desc);
+    awards.appendChild(card);
+  };
+
+  if (stats.mostFamiliarPair) {
+    const p = stats.mostFamiliarPair;
+    makeAward(
+      "💞",
+      t("compMostFamiliarTitle"),
+      `${p.a} & ${p.b} · ${p.mutualPct}%`,
+      t("compMutualSub").replace("{hits}", String(p.mutualHits)).replace("{att}", String(p.mutualAttempts)),
+      "award-good"
+    );
+  }
+  if (stats.leastFamiliarPair) {
+    const p = stats.leastFamiliarPair;
+    makeAward(
+      "🧊",
+      t("compLeastFamiliarTitle"),
+      `${p.a} & ${p.b} · ${p.mutualPct}%`,
+      t("compMutualSub").replace("{hits}", String(p.mutualHits)).replace("{att}", String(p.mutualAttempts)),
+      "award-cool"
+    );
+  }
+  if (stats.openBook) {
+    const tObj = stats.openBook;
+    makeAward(
+      "📖",
+      t("compOpenBookTitle"),
+      `${tObj.name} · ${tObj.pct}%`,
+      `${t("compOpenBookSub")} (${t("compTargetSub").replace("{hits}", String(tObj.hits)).replace("{att}", String(tObj.attempts))})`,
+      "award-warm"
+    );
+  }
+  if (stats.hardestToRead) {
+    const tObj = stats.hardestToRead;
+    makeAward(
+      "🎭",
+      t("compHardestTitle"),
+      `${tObj.name} · ${tObj.pct}%`,
+      `${t("compHardestSub")} (${t("compTargetSub").replace("{hits}", String(tObj.hits)).replace("{att}", String(tObj.attempts))})`,
+      "award-mystery"
+    );
+  }
+
+  // Pairwise familiarity matrix table
+  const mWrap = $("compMatrixWrap");
+  mWrap.textContent = "";
+  const hasAny = stats.completedCards > 0 && stats.players.length >= 2;
+  $("compMatrixCard").classList.toggle("hidden", !hasAny);
+  if (hasAny) {
+    const tbl = document.createElement("table");
+    tbl.className = "comp-matrix-table";
+    const thead = document.createElement("thead");
+    const hRow = document.createElement("tr");
+    const corner = document.createElement("th");
+    corner.textContent = state.lang === "ar" ? "المُخمّن \\ الهدف" : "Guesser \\ Target";
+    hRow.appendChild(corner);
+    for (const tg of stats.players) {
+      const th = document.createElement("th");
+      th.textContent = tg;
+      hRow.appendChild(th);
+    }
+    thead.appendChild(hRow);
+    tbl.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    for (const g of stats.players) {
+      const tr = document.createElement("tr");
+      const rHead = document.createElement("th");
+      rHead.textContent = g;
+      tr.appendChild(rHead);
+      for (const tg of stats.players) {
+        const td = document.createElement("td");
+        const cell = stats.pairMatrix[g]?.[tg];
+        if (!cell) {
+          td.className = "mx-self";
+          td.textContent = "—";
+        } else if (cell.attempts === 0) {
+          td.className = "mx-none";
+          td.textContent = "·";
+        } else {
+          td.className = cell.pct >= 70 ? "mx-high" : cell.pct >= 40 ? "mx-mid" : "mx-low";
+          td.textContent = `${cell.hits}/${cell.attempts}`;
+          td.title = `${cell.pct}%`;
+        }
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    tbl.appendChild(tbody);
+    mWrap.appendChild(tbl);
+  }
+
+  $("compPlayAgainBtn").classList.toggle("hidden", !isAdmin);
+  $("compSwitchHangoutBtn").classList.toggle("hidden", !isAdmin);
+}
+
+function startCompetitionRound({ isReplay = false } = {}) {
+  const r = state.room;
+  if (!canControlRoom() || !state.engine) return;
+  if (r.players.length < 3) {
+    showToast(t("compNeed3Toast"));
+    return;
+  }
+  const rpp = Number(r.cfg?.roundsPerPlayer || 4);
+  const nextRoundNum = isReplay ? Number(r.competitionRoundNum || 1) + 1 : Number(r.competitionRoundNum || 1);
+  const seed = cryptoSeed();
+  const built = buildCompetitionRound({
+    engine: state.engine,
+    cfg: r.cfg,
+    players: r.players,
+    roundsPerPlayer: rpp,
+    excludeIds: state.seenIds,
+    deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
+    seed,
+  });
+  if (!built.deck.length) {
+    showToast(t("noMatchesWarn"));
+    return;
+  }
+  r.cfg = { ...r.cfg, seed, roomMode: "competition", roundsPerPlayer: rpp };
+  r.competitionRoundNum = nextRoundNum;
+  r.competitionDeckIds = built.deck.map((q) => q.id);
+  r.competitionTargets = built.targets;
+  r.competitionRevealedKeys = [];
+  r.competitionStarted = true;
+  r.competitionFinished = false;
+  r.deck = built.deck;
+  r.cardIdx = 0;
+  r.displayCardIdx = 0;
+  r.displayDeckLength = built.deck.length;
+  r.showFollowUp = false;
+  r.showTwist = false;
+  r.showDna = false;
+  r.showDislikeReasons = false;
+  prepareCardPresentation(r.deck[0], 0);
+  if (r.isHost) {
+    window.history.replaceState(null, "", buildInviteURL(r.code, r.cfg));
+    roomSync.broadcastState(getRoomSnapshot());
+  }
+  saveActiveSession();
+  showToast(t("compRoundStartedToast").replace("{round}", String(nextRoundNum)));
+  renderRoomView();
+}
+
+function finishCompetitionRound() {
+  const r = state.room;
+  if (!canControlRoom()) return;
+  r.competitionFinished = true;
+  $("scoresDrawer").classList.add("hidden");
+  saveActiveSession();
+  if (r.isHost) roomSync.broadcastState(getRoomSnapshot());
+  renderRoomView();
+}
+
 function renderRoomView() {
   const r = state.room;
-  if (!r.active || !r.deck.length) return;
+  if (!r.active) return;
   setDocumentLanguageAndTier();
 
   $("roomCodeDisplay").textContent = r.code;
   $("roomNameDisplay").textContent = r.cfg.roomName ? `· ${r.cfg.roomName}` : "";
   renderSyncAndPermissions();
   renderRoomPlayers();
-  if (canControlRoom()) renderRoomSliders();
+
+  const isComp = isCompetitionMode();
+  const lobbyEl = $("competitionLobby");
+  const reportEl = $("competitionReport");
+  const liveStageEl = $("livePlayStage");
+
+  if (isComp && !r.competitionStarted) {
+    if (liveStageEl) liveStageEl.classList.add("hidden");
+    if (reportEl) reportEl.classList.add("hidden");
+    renderCompetitionLobby();
+    return;
+  }
+  if (isComp && r.competitionFinished) {
+    if (liveStageEl) liveStageEl.classList.add("hidden");
+    if (lobbyEl) lobbyEl.classList.add("hidden");
+    renderCompetitionReport();
+    return;
+  }
+
+  if (lobbyEl) lobbyEl.classList.add("hidden");
+  if (reportEl) reportEl.classList.add("hidden");
+  if (liveStageEl) liveStageEl.classList.remove("hidden");
+  if (isComp && !$("scoresDrawer").classList.contains("hidden")) {
+    renderLeaderboardRows($("liveScoresList"), getCurrentCompetitionStats());
+  }
+  if (!r.deck.length) return;
+  if (canControlRoom() && !isComp) renderRoomSliders();
 
   const q = r.deck[r.cardIdx];
   if (!q) return;
   markQuestionSeen(q.id);
   const turnPlayer = r.players[r.activePlayerIdx] || r.ownerName;
-  const cardMode = state.engine.resolveCardPlayStyle(q, r.cfg.playStyle);
-
-  if (cardMode === "hot_seat") {
-    $("playStyleText").textContent = `${t("hotSeatBadge")} ${turnPlayer}`;
-  } else {
-    const startNote = r.players.length > 1
-      ? (state.lang === "ar"
-          ? ` · ${t("startsBadge")} ${turnPlayer}`
-          : ` · ${turnPlayer} ${t("startsBadge")}`)
-      : "";
-    $("playStyleText").textContent = `${t("everyoneAnswersBadge")}${startNote}`;
-  }
-
   const shownIdx = canControlRoom() ? r.cardIdx : (typeof r.displayCardIdx === "number" ? r.displayCardIdx : r.cardIdx);
   const shownLen = canControlRoom() ? r.deck.length : (r.displayDeckLength || r.deck.length);
-  $("cardCounterText").textContent = `${shownIdx + 1} ${t("cardOf")} ${shownLen}`;
+
+  if (isComp) {
+    $("playStyleText").textContent = t("compRoundBadge")
+      .replace("{cur}", String(shownIdx + 1))
+      .replace("{total}", String(shownLen));
+    $("cardCounterText").textContent = `${shownIdx + 1} ${t("cardOf")} ${shownLen}`;
+  } else {
+    const cardMode = state.engine.resolveCardPlayStyle(q, r.cfg.playStyle);
+    if (cardMode === "hot_seat") {
+      $("playStyleText").textContent = `${t("hotSeatBadge")} ${turnPlayer}`;
+    } else {
+      const startNote = r.players.length > 1
+        ? (state.lang === "ar"
+            ? ` · ${t("startsBadge")} ${turnPlayer}`
+            : ` · ${turnPlayer} ${t("startsBadge")}`)
+        : "";
+      $("playStyleText").textContent = `${t("everyoneAnswersBadge")}${startNote}`;
+    }
+    $("cardCounterText").textContent = `${shownIdx + 1} ${t("cardOf")} ${shownLen}`;
+  }
 
   // Resolve authoritative presentation mode ("standard" | "dynamic" | "choice_predict")
-  const hasChoiceCap = Boolean(q.has_choice_predict && r.cfg?.playerNamesMode !== false && r.players.length >= 2);
+  const hasChoiceCap = Boolean(q.has_choice_predict && (isComp || (r.cfg?.playerNamesMode !== false && r.players.length >= 2)));
   const reqNames = dynamicRequiredCount(q.dynamic_mode);
-  const hasDynCap = Boolean(reqNames > 0 && r.cfg?.playerNamesMode !== false && r.players.length >= q.min_players);
+  const hasDynCap = Boolean(!isComp && reqNames > 0 && r.cfg?.playerNamesMode !== false && r.players.length >= q.min_players);
 
-  let renderMode = r.activeRenderMode || "standard";
-  if (renderMode === "choice_predict" && !hasChoiceCap) renderMode = hasDynCap ? "dynamic" : "standard";
-  if (renderMode === "dynamic" && !hasDynCap) renderMode = hasChoiceCap ? "choice_predict" : "standard";
-  if (canControlRoom() && renderMode === "standard" && (hasChoiceCap || hasDynCap)) {
-    renderMode = resolveCardRenderMode(q, r.cfg, r.players.length, r.cfg?.seed || 42, r.cardIdx);
+  let renderMode = isComp ? "choice_predict" : (r.activeRenderMode || "standard");
+  if (!isComp) {
+    if (renderMode === "choice_predict" && !hasChoiceCap) renderMode = hasDynCap ? "dynamic" : "standard";
+    if (renderMode === "dynamic" && !hasDynCap) renderMode = hasChoiceCap ? "choice_predict" : "standard";
+    if (canControlRoom() && renderMode === "standard" && (hasChoiceCap || hasDynCap)) {
+      renderMode = resolveCardRenderMode(q, r.cfg, r.players.length, r.cfg?.seed || 42, r.cardIdx);
+    }
   }
   r.activeRenderMode = renderMode;
 
   let activeDynNames = [];
-  if (renderMode === "choice_predict") {
+  if (isComp && r.competitionTargets[r.cardIdx]) {
+    activeDynNames = [r.competitionTargets[r.cardIdx]];
+    r.activeCardNames = activeDynNames;
+  } else if (renderMode === "choice_predict") {
     if (Array.isArray(r.activeCardNames) && r.activeCardNames.length === 1 && (!canControlRoom() || r.players.includes(r.activeCardNames[0]))) {
       activeDynNames = r.activeCardNames;
     } else {
@@ -1421,11 +1956,38 @@ function renderRoomView() {
   }
 
   $("prevCardBtn").disabled = r.cardIdx <= 0;
+  if (isComp && r.cardIdx >= r.deck.length - 1) {
+    $("nextCardBtn").textContent = t("viewFinalReportBtn");
+  } else {
+    $("nextCardBtn").textContent = t("nextCardBtn");
+  }
 }
 
 function advanceCard(delta = 1) {
   const r = state.room;
   if (!r.active || !r.deck.length || !canControlRoom()) return;
+  if (isCompetitionMode()) {
+    if (!r.competitionStarted || r.competitionFinished) return;
+    if (delta > 0 && r.cardIdx >= r.deck.length - 1) {
+      finishCompetitionRound();
+      return;
+    }
+    const nextComp = Math.max(0, Math.min(r.deck.length - 1, r.cardIdx + delta));
+    r.cardIdx = nextComp;
+    r.displayCardIdx = nextComp;
+    r.displayDeckLength = r.deck.length;
+    const nc = r.deck[r.cardIdx];
+    if (nc?.id) markQuestionSeen(nc.id);
+    prepareCardPresentation(nc, r.cardIdx);
+    r.showFollowUp = false;
+    r.showTwist = false;
+    r.showDna = false;
+    r.showDislikeReasons = false;
+    saveActiveSession();
+    if (r.isHost) roomSync.broadcastState(getRoomSnapshot());
+    renderRoomView();
+    return;
+  }
   let next = Math.max(0, r.cardIdx + delta);
 
   // Endless fresh deck: auto-append 40 unseen cards when approaching the end of the deck
@@ -1495,7 +2057,22 @@ function renderChoiceStage(q, renderMode, activeDynNames) {
   // numerator & denominator always match the displayed chips and never prematurely auto-reveal.
   const expectedVoters = r.players;
   const allExpectedVoted = expectedVoters.length >= 2 && expectedVoters.every((n) => Boolean(votesMap[normalizePlayerKey(n)]));
-  const isRevealed = r.choiceRevealedCardKey === cardKey || allExpectedVoted;
+  const compRevealed = isCompetitionMode() && (r.competitionRevealedKeys || []).includes(cardKey);
+  const isRevealed = r.choiceRevealedCardKey === cardKey || compRevealed || allExpectedVoted;
+
+  if (isRevealed && isCompetitionMode()) {
+    if (!Array.isArray(r.competitionRevealedKeys)) r.competitionRevealedKeys = [];
+    if (!r.competitionRevealedKeys.includes(cardKey)) {
+      r.competitionRevealedKeys.push(cardKey);
+      if (r.isHost) {
+        saveActiveSession();
+        roomSync.broadcastState(getRoomSnapshot());
+      }
+    }
+    if (!$("scoresDrawer").classList.contains("hidden")) {
+      renderLeaderboardRows($("liveScoresList"), getCurrentCompetitionStats());
+    }
+  }
 
   const banner = $("choiceBanner");
   const isTargetSelf = activeVoterKey === targetKey;
@@ -1626,7 +2203,7 @@ function renderChoiceStage(q, renderMode, activeDynNames) {
       const right = document.createElement("span");
       const pickedTxt = options[pv.choiceIdx] || "";
       right.textContent = typeof targetChoiceIdx === "number"
-        ? (isHit ? t("choiceHitTag") : `${t("choiceMissTag")} ${pickedTxt}`)
+        ? (isHit ? (isCompetitionMode() ? t("choiceHitPlusOne") : t("choiceHitTag")) : `${t("choiceMissTag")} ${pickedTxt}`)
         : pickedTxt;
       row.appendChild(left);
       row.appendChild(right);
@@ -1981,9 +2558,96 @@ function bindEvents() {
     });
   }
   $("toggleSlidersBtn").addEventListener("click", () => {
-    if (!canControlRoom()) return;
+    if (!canControlRoom() || isCompetitionMode()) return;
     $("slidersDrawer").classList.toggle("hidden");
   });
+  if ($("toggleScoresBtn")) {
+    $("toggleScoresBtn").addEventListener("click", () => {
+      const dr = $("scoresDrawer");
+      dr.classList.toggle("hidden");
+      if (!dr.classList.contains("hidden")) {
+        renderLeaderboardRows($("liveScoresList"), getCurrentCompetitionStats());
+      }
+    });
+  }
+  if ($("endCompetitionEarlyBtn")) {
+    $("endCompetitionEarlyBtn").addEventListener("click", finishCompetitionRound);
+  }
+  if ($("compLobbyShareBtn")) {
+    $("compLobbyShareBtn").addEventListener("click", shareInviteAction);
+  }
+  if ($("compStartBtn")) {
+    $("compStartBtn").addEventListener("click", () => startCompetitionRound({ isReplay: false }));
+  }
+  if ($("compLobbyAddForm")) {
+    $("compLobbyAddForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!canControlRoom()) return;
+      const name = ($("compLobbyAddInput").value || "").trim();
+      if (!name) return;
+      if (state.room.players.some((p) => p.trim().toLowerCase() === name.toLowerCase())) {
+        showToast(t("duplicateLocalPlayerToast"));
+        return;
+      }
+      if (typeof roomSync.addLocalPlayer === "function" && state.room.isHost) {
+        const res = await roomSync.addLocalPlayer(name);
+        if (!res.ok && res.reason === "NAME_TAKEN") {
+          showToast(t("duplicateLocalPlayerToast"));
+          return;
+        }
+      }
+      if (!state.room.players.some((p) => p.trim().toLowerCase() === name.toLowerCase())) {
+        state.room.players.push(name);
+        if (!Array.isArray(state.room.playerMeta)) state.room.playerMeta = [];
+        state.room.playerMeta.push({ name, nameKey: normalizePlayerKey(name), isOwner: false, isLocal: true });
+      }
+      $("compLobbyAddInput").value = "";
+      renderRoomView();
+    });
+  }
+  if ($("compCopyResultsBtn")) {
+    $("compCopyResultsBtn").addEventListener("click", async () => {
+      const txt = formatCompetitionShareText({
+        stats: getCurrentCompetitionStats(),
+        roomCode: state.room.code,
+        lang: state.lang,
+      });
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast(t("compCopiedResultsToast"));
+      } catch {
+        showToast(txt.slice(0, 120));
+      }
+    });
+  }
+  if ($("compPlayAgainBtn")) {
+    $("compPlayAgainBtn").addEventListener("click", () => startCompetitionRound({ isReplay: true }));
+  }
+  if ($("compSwitchHangoutBtn")) {
+    $("compSwitchHangoutBtn").addEventListener("click", () => {
+      if (!canControlRoom()) return;
+      const r = state.room;
+      r.cfg = { ...r.cfg, roomMode: "hangout", seed: cryptoSeed() };
+      r.competitionStarted = false;
+      r.competitionFinished = false;
+      r.deck = state.engine.buildDeck(r.cfg, {
+        deckSize: 60,
+        excludeIds: state.seenIds,
+        deprioritizedIds: state.feedback.getDislikedOrSkippedSet(),
+        playerCount: r.players.length,
+      });
+      r.cardIdx = 0;
+      r.displayCardIdx = 0;
+      r.displayDeckLength = r.deck.length;
+      prepareCardPresentation(r.deck[0], 0);
+      saveActiveSession();
+      if (r.isHost) {
+        window.history.replaceState(null, "", buildInviteURL(r.code, r.cfg));
+        roomSync.broadcastState(getRoomSnapshot());
+      }
+      renderRoomView();
+    });
+  }
   $("leaveRoomBtn").addEventListener("click", () => {
     if (state.room.isHost && state.room.players.length > 1 && !state.leaveConfirmPending) {
       state.leaveConfirmPending = true;
@@ -2210,8 +2874,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=12705-ux5"),
-      fetch("data/taxonomy.json?v=12705-ux5"),
+      fetch("data/questions.min.json?v=13279-comp1"),
+      fetch("data/taxonomy.json?v=13279-comp1"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();

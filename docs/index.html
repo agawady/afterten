@@ -141,19 +141,31 @@
               <span id="tiersSummaryBadge" class="summary-pill">T1 + T2 + T3 · 8,278</span>
             </div>
 
+            <div class="field">
+              <span id="roomModeLabel">Game Mode</span>
+              <div id="roomModeGrid" class="mode-segmented"></div>
+              <p id="roomModeDescHint" class="muted tiny-text play-hint-line"></p>
+            </div>
+
+            <div id="compLengthField" class="field mt-md hidden">
+              <span id="compLengthLabel">Round Length</span>
+              <div id="compLengthGrid" class="playstyle-segmented"></div>
+              <p id="compLengthHint" class="muted tiny-text play-hint-line"></p>
+            </div>
+
             <div class="field mt-md">
               <span id="comfortLabel">Comfort Tiers (mix any)</span>
               <span id="comfortHint" class="muted tiny-text">Tap tiers to mix them (e.g. T4 + T5 only). At least 1 stays on.</span>
               <div id="comfortSelector" class="tier-grid"></div>
             </div>
 
-            <div class="field mt-md">
+            <div id="playStyleField" class="field mt-md">
               <span id="playStyleLabel">Who Answers?</span>
               <div id="playStyleGrid" class="playstyle-segmented"></div>
               <p id="playStyleDescHint" class="muted tiny-text play-hint-line"></p>
             </div>
 
-            <div class="dyn-toggle-row mt-md">
+            <div id="createPlayerNamesRow" class="dyn-toggle-row mt-md">
               <button id="createPlayerNamesToggle" class="dyn-toggle-btn active" type="button" aria-pressed="true">
                 <span id="createPlayerNamesLabel">🎲 Player-Name Cards (auto at 2+ players)</span>
                 <span id="createPlayerNamesState" class="dyn-state-pill">ON</span>
@@ -272,6 +284,10 @@
             <span id="playersBtnLabel" class="lbl-desktop">Players</span>
             <span id="playersCountBadge" class="badge">1</span>
           </button>
+          <button id="toggleScoresBtn" class="btn btn-ghost btn-sm hidden" type="button">
+            <span>🏆</span>
+            <span id="scoresBtnLabel" class="lbl-desktop">Scores</span>
+          </button>
           <button id="toggleSlidersBtn" class="btn btn-ghost btn-sm" type="button">
             <span>🎛️</span>
             <span id="slidersDrawerLabel" class="lbl-desktop">Mood Sliders</span>
@@ -312,8 +328,79 @@
         <div id="roomSlidersList" class="sliders-grid-compact mt-sm"></div>
       </div>
 
+      <!-- Expandable Live Scoreboard Drawer (Competition Mode) -->
+      <div id="scoresDrawer" class="glass-panel drawer hidden">
+        <div class="drawer-head">
+          <h3 id="scoresDrawerTitle">Live Standings</h3>
+          <button id="endCompetitionEarlyBtn" class="btn btn-secondary btn-sm hidden" type="button">🏁 End &amp; Show Report</button>
+        </div>
+        <div id="liveScoresList" class="leaderboard-list mt-sm"></div>
+      </div>
+
       <!-- Main Question Card Stage -->
       <div class="stage-wrap">
+        <!-- Competition Lobby (shown before 3+ player Competition starts) -->
+        <section id="competitionLobby" class="comp-lobby glass-panel hidden">
+          <span id="compLobbyBadge" class="meta-tag choice">🏆 Competition Lobby</span>
+          <h1 id="compLobbyTitle" class="comp-lobby-title">Who Knows Who Best?</h1>
+          <p id="compLobbySub" class="muted comp-lobby-sub"></p>
+
+          <div id="compReadinessBanner" class="comp-readiness-bar"></div>
+
+          <div class="comp-lobby-code-box">
+            <strong id="compLobbyCode" class="solo-code-chip">XXXXXX</strong>
+            <button id="compLobbyShareBtn" class="btn btn-secondary btn-sm" type="button">🔗 <span id="compLobbyShareLabel">Share / Copy Invite</span></button>
+          </div>
+
+          <div id="compLobbyRoster" class="roster-chips comp-lobby-roster"></div>
+
+          <form id="compLobbyAddForm" class="inline-form comp-lobby-add-form">
+            <input id="compLobbyAddInput" type="text" maxlength="32" placeholder="Add local player..." />
+            <button id="compLobbyAddBtn" class="btn btn-secondary btn-sm" type="submit">Add</button>
+          </form>
+
+          <div id="compLobbyLengthWrap" class="field comp-lobby-length">
+            <span id="compLobbyLengthLabel">Round Length</span>
+            <div id="compLobbyLengthGrid" class="playstyle-segmented"></div>
+          </div>
+
+          <button id="compStartBtn" class="btn btn-primary btn-lg btn-block mt-md" type="button">🚀 Start Competition</button>
+          <p id="compGuestWaitMsg" class="muted tiny-text hidden mt-sm"></p>
+        </section>
+
+        <!-- Competition End-of-Round Familiarity Report -->
+        <section id="competitionReport" class="comp-report hidden">
+          <div class="comp-hero glass-panel">
+            <span id="compReportBadge" class="meta-tag choice">🏆 Final Familiarity Report</span>
+            <div id="compChampionLabel" class="comp-champion-kicker mt-sm">👑 Champion</div>
+            <h1 id="compChampionNames" class="comp-champion-names">—</h1>
+            <p id="compCompletedMeta" class="muted tiny-text"></p>
+          </div>
+
+          <div class="glass-panel panel-pad">
+            <h3 id="compLeaderboardTitle" class="comp-sec-title">Final Leaderboard</h3>
+            <div id="compLeaderboardList" class="leaderboard-list mt-sm"></div>
+          </div>
+
+          <div class="glass-panel panel-pad">
+            <h3 id="compAwardsTitle" class="comp-sec-title">Group Chemistry Highlights</h3>
+            <div id="compAwardsGrid" class="awards-grid mt-sm"></div>
+          </div>
+
+          <div id="compMatrixCard" class="glass-panel panel-pad">
+            <h3 id="compMatrixTitle" class="comp-sec-title">Who Read Whom?</h3>
+            <p id="compMatrixSub" class="muted tiny-text"></p>
+            <div id="compMatrixWrap" class="matrix-scroll-wrap mt-sm"></div>
+          </div>
+
+          <div class="comp-report-actions glass-panel">
+            <button id="compCopyResultsBtn" class="btn btn-primary" type="button">📋 Copy Results Summary</button>
+            <button id="compPlayAgainBtn" class="btn btn-secondary hidden" type="button">🔄 Play Another Round</button>
+            <button id="compSwitchHangoutBtn" class="btn btn-ghost hidden" type="button">💬 Switch to Hangout Deck</button>
+          </div>
+        </section>
+
+        <div id="livePlayStage">
         <!-- Quick Invite Card shown to Owner while alone -->
         <div id="soloInviteBanner" class="solo-invite-card glass-panel hidden">
           <div class="solo-invite-info">
@@ -406,6 +493,7 @@
           <span id="whyDislikeLabel" class="muted tiny-text">Quick note (optional):</span>
           <div id="dislikeReasonChips" class="chip-grid"></div>
         </div>
+        </div> <!-- /#livePlayStage -->
       </div>
     </section>
   </main>
@@ -471,6 +559,6 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="js/app.js?v=12705-ux5"></script>
+  <script type="module" src="js/app.js?v=13279-comp1"></script>
 </body>
 </html>

@@ -33,6 +33,8 @@ export function encodeRoomHash(cfg) {
     m: cfg.themes || [],
     d: cfg.seed || 101,
     pn: cfg.playerNamesMode !== false ? 1 : 0,
+    rm: cfg.roomMode || "hangout",
+    rp: Number(cfg.roundsPerPlayer || 4),
   };
   const json = JSON.stringify(compact);
   const bytes = new TextEncoder().encode(json);
@@ -71,6 +73,8 @@ export function decodeRoomHash(encoded) {
       themes: Array.isArray(obj.m) ? obj.m : [],
       seed: Number(obj.d || 101),
       playerNamesMode: obj.pn !== 0,
+      roomMode: obj.rm === "competition" ? "competition" : "hangout",
+      roundsPerPlayer: Number(obj.rp || 4),
     };
   } catch {
     return null;
@@ -211,6 +215,14 @@ export class FirebaseRoomSync {
           activePlayerIdx: snap.activePlayerIdx || 0,
           showFollowUp: Boolean(snap.showFollowUp),
           showTwist: Boolean(snap.showTwist),
+          roomMode: snap.roomMode || "hangout",
+          roundsPerPlayer: Number(snap.roundsPerPlayer || 4),
+          competitionStarted: Boolean(snap.competitionStarted),
+          competitionFinished: Boolean(snap.competitionFinished),
+          competitionRoundNum: Number(snap.competitionRoundNum || 1),
+          competitionDeckIds: Array.isArray(snap.competitionDeckIds) ? snap.competitionDeckIds : [],
+          competitionTargets: Array.isArray(snap.competitionTargets) ? snap.competitionTargets : [],
+          competitionRevealedKeys: Array.isArray(snap.competitionRevealedKeys) ? snap.competitionRevealedKeys : [],
           createdAt: fs.serverTimestamp(),
           updatedAt: fs.serverTimestamp(),
         });
@@ -356,6 +368,14 @@ export class FirebaseRoomSync {
           showFollowUp: Boolean(rd.showFollowUp),
           showTwist: Boolean(rd.showTwist),
           choiceVotesByCard: initialVotes,
+          roomMode: rd.roomMode || (rd.cfg?.roomMode === "competition" ? "competition" : "hangout"),
+          roundsPerPlayer: Number(rd.roundsPerPlayer || rd.cfg?.roundsPerPlayer || 4),
+          competitionStarted: Boolean(rd.competitionStarted),
+          competitionFinished: Boolean(rd.competitionFinished),
+          competitionRoundNum: Number(rd.competitionRoundNum || 1),
+          competitionDeckIds: Array.isArray(rd.competitionDeckIds) ? rd.competitionDeckIds : [],
+          competitionTargets: Array.isArray(rd.competitionTargets) ? rd.competitionTargets : [],
+          competitionRevealedKeys: Array.isArray(rd.competitionRevealedKeys) ? rd.competitionRevealedKeys : [],
         },
       };
     } catch (err) {
@@ -465,6 +485,14 @@ export class FirebaseRoomSync {
         showFollowUp: Boolean(rd.showFollowUp),
         showTwist: Boolean(rd.showTwist),
         choiceVotesByCard: initialVotes,
+        roomMode: rd.roomMode || (rd.cfg?.roomMode === "competition" ? "competition" : "hangout"),
+        roundsPerPlayer: Number(rd.roundsPerPlayer || rd.cfg?.roundsPerPlayer || 4),
+        competitionStarted: Boolean(rd.competitionStarted),
+        competitionFinished: Boolean(rd.competitionFinished),
+        competitionRoundNum: Number(rd.competitionRoundNum || 1),
+        competitionDeckIds: Array.isArray(rd.competitionDeckIds) ? rd.competitionDeckIds : [],
+        competitionTargets: Array.isArray(rd.competitionTargets) ? rd.competitionTargets : [],
+        competitionRevealedKeys: Array.isArray(rd.competitionRevealedKeys) ? rd.competitionRevealedKeys : [],
       };
 
       this.unsubRoom = fs.onSnapshot(
@@ -486,6 +514,14 @@ export class FirebaseRoomSync {
               activePlayerIdx: d.activePlayerIdx || 0,
               showFollowUp: Boolean(d.showFollowUp),
               showTwist: Boolean(d.showTwist),
+              roomMode: d.roomMode || (d.cfg?.roomMode === "competition" ? "competition" : "hangout"),
+              roundsPerPlayer: Number(d.roundsPerPlayer || d.cfg?.roundsPerPlayer || 4),
+              competitionStarted: Boolean(d.competitionStarted),
+              competitionFinished: Boolean(d.competitionFinished),
+              competitionRoundNum: Number(d.competitionRoundNum || 1),
+              competitionDeckIds: Array.isArray(d.competitionDeckIds) ? d.competitionDeckIds : [],
+              competitionTargets: Array.isArray(d.competitionTargets) ? d.competitionTargets : [],
+              competitionRevealedKeys: Array.isArray(d.competitionRevealedKeys) ? d.competitionRevealedKeys : [],
             },
           });
         },
@@ -590,6 +626,14 @@ export class FirebaseRoomSync {
         activePlayerIdx: snapshot.activePlayerIdx || 0,
         showFollowUp: Boolean(snapshot.showFollowUp),
         showTwist: Boolean(snapshot.showTwist),
+        roomMode: snapshot.roomMode || "hangout",
+        roundsPerPlayer: Number(snapshot.roundsPerPlayer || 4),
+        competitionStarted: Boolean(snapshot.competitionStarted),
+        competitionFinished: Boolean(snapshot.competitionFinished),
+        competitionRoundNum: Number(snapshot.competitionRoundNum || 1),
+        competitionDeckIds: Array.isArray(snapshot.competitionDeckIds) ? snapshot.competitionDeckIds : [],
+        competitionTargets: Array.isArray(snapshot.competitionTargets) ? snapshot.competitionTargets : [],
+        competitionRevealedKeys: Array.isArray(snapshot.competitionRevealedKeys) ? snapshot.competitionRevealedKeys : [],
         updatedAt: fs.serverTimestamp(),
       });
     } catch (err) {
