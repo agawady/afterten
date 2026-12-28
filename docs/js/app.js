@@ -18,13 +18,13 @@ import {
   computeCompetitionStats,
   countChoiceEligible,
   formatCompetitionShareText,
-} from "./competitionEngine.js?v=13279-comp1";
+} from "./competitionEngine.js?v=13279-comp2";
 import {
   DeckEngine,
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=13279-comp1";
+} from "./deckEngine.js?v=13279-comp2";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -1404,7 +1404,8 @@ function renderLeaderboardRows(container, stats) {
 
     const right = document.createElement("div");
     right.className = "lb-score-wrap";
-    right.textContent = `${row.score} ${t("compPtsLabel")} · ${row.accuracy}%`;
+    const unit = state.lang === "en" && row.score === 1 ? "pt" : t("compPtsLabel");
+    right.textContent = `${row.score} ${unit} · ${row.accuracy}%`;
     top.appendChild(left);
     top.appendChild(right);
 
@@ -2874,8 +2875,8 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=13279-comp1"),
-      fetch("data/taxonomy.json?v=13279-comp1"),
+      fetch("data/questions.min.json?v=13279-comp2"),
+      fetch("data/taxonomy.json?v=13279-comp2"),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();
