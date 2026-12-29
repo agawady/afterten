@@ -22,7 +22,8 @@ firebase.cmd deploy --only hosting --project afterten-app
 if ($LASTEXITCODE -ne 0) { throw "firebase deploy failed" }
 
 Write-Host "=== [4/4] Git commit & push ==="
-git add docs deliverables/questions_production.parquet deliverables/calibration_report.md
+git add docs deliverables/questions_production.parquet
+if ($LASTEXITCODE -ne 0) { throw "git add failed" }
 $status = git status --porcelain
 if ($status) {
     git commit -m "Auto-cycle $RunId`: $Summary"

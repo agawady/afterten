@@ -542,6 +542,7 @@ def main() -> None:
     report_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
     # Build/refresh cumulative daily report for Google Drive root (`AfterTen Report YYYY-MM-DD`)
+    # Clean plain-text layout with emoji bullets & dividers so Google Docs displays beautifully via `gdocs mutate write --clear`
     today_records: list[dict] = []
     if LEDGER_PATH.exists():
         for line in LEDGER_PATH.read_text(encoding="utf-8").splitlines():
@@ -564,52 +565,58 @@ def main() -> None:
     day_quar = sum(int(r.get("quarantined") or 0) for r in today_records)
 
     daily_lines = [
-        f"# AfterTen Daily Report — {report_date}",
+        f"AfterTen Daily Report — {report_date}",
+        f"تقرير التحديثات التلقائية لموقع AfterTen ليوم {report_date} (آخر تحديث: {now} UTC)",
         "",
-        f"تقرير التحديثات التلقائية لموقع **AfterTen** ليوم **{report_date}** (آخر تحديث: `{now}`).",
+        "🔗 الموقع الحي (Live App): https://afterten.web.app/",
+        "🛠️ لوحة الأدمن الخاصة (Admin Studio): https://afterten.web.app/admin-8k4p.html",
         "",
-        "- **الموقع الحي (Live App):** https://afterten.web.app/",
-        "- **لوحة الأدمن الخاصة (Admin Studio):** https://afterten.web.app/admin-8k4p.html",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+        "📊 ملخص اليوم (Daily Summary)",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+        f"• عدد الدورات المنفّذة اليوم: {len(today_records)}",
+        f"• أسئلة جديدة مضافة اليوم (4 لغات): +{day_added}",
+        f"• أسئلة لايف تم تحسينها اليوم: {day_improved}",
+        f"• أسئلة منقولة للمحذوفات اليوم: {day_quar}",
+        f"• إجمالي الأسئلة اللايف الآن: {after_total:,}",
+        f"• متوسط الجودة الحالي: {after_avg} / 100",
+        f"• أحدث إصدار ويب: ?v={app_tag}",
         "",
-        "## ملخص اليوم (Daily Summary)",
-        "",
-        "| المؤشر / Metric | القيمة / Value |",
-        "| :--- | :--- |",
-        f"| عدد الدورات المنفّذة اليوم (Runs Today) | **{len(today_records)}** |",
-        f"| أسئلة جديدة مضافة اليوم (New 4-Lang Cards) | **+{day_added}** |",
-        f"| أسئلة محسّنة اليوم (Polished Live Cards) | **{day_improved}** |",
-        f"| أسئلة منقولة للمحذوفات اليوم (Quarantined) | **{day_quar}** |",
-        f"| إجمالي الأسئلة اللايف الآن (Live Total) | **{after_total:,}** |",
-        f"| متوسط الجودة الحالي (Mean Quality Score) | **{after_avg} / 100** |",
-        f"| أحدث إصدار ويب (Web Version) | `?v={app_tag}` |",
-        "",
-        "---",
-        "",
-        "## تفاصيل الدورات (Run Details — Newest First)",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+        "📝 تفاصيل الدورات (الأحدث أولاً)",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
         "",
     ]
     for rec in today_records:
         rid = str(rec.get("run_id") or "")
         run_md = REPORTS_DIR / f"{rid}.md"
         if run_md.exists():
-            # Embed per-run report with downgraded headings so the Doc stays nicely structured
             body = run_md.read_text(encoding="utf-8").strip()
-            demoted = []
             for bl in body.splitlines():
-                if bl.startswith("# "):
-                    demoted.append("### " + bl[2:])
-                elif bl.startswith("## "):
-                    demoted.append("#### " + bl[3:])
+                clean_bl = bl.strip()
+                if not clean_bl or clean_bl.startswith("| :---") or clean_bl.startswith("| Metric"):
+                    continue
+                if clean_bl.startswith("# "):
+                    daily_lines.append("▸ " + clean_bl[2:].replace("`", ""))
+                elif clean_bl.startswith("## "):
+                    daily_lines.append("")
+                    daily_lines.append("• " + clean_bl[3:].replace("`", ""))
+                elif clean_bl.startswith("|") and clean_bl.endswith("|"):
+                    cols = [c.strip().replace("`", "").replace("**", "") for c in clean_bl.strip("|").split("|")]
+                    if len(cols) >= 2:
+                        daily_lines.append(f"  - {cols[0]}: {cols[1]}")
                 else:
-                    demoted.append(bl)
-            daily_lines.extend(demoted)
-            daily_lines.extend(["", "---", ""])
+                    txt_line = clean_bl.replace("**", "").replace("`", "").replace("~~", "")
+                    if txt_line.startswith("- "):
+                        txt_line = "  - " + txt_line[2:]
+                    daily_lines.append(txt_line)
+            daily_lines.extend(["", "──────────────────────────────────", ""])
         else:
-            daily_lines.append(f"### Run `{rid}` (`{rec.get('timestamp', '')}`)")
+            daily_lines.append(f"▸ Run {rid} ({rec.get('timestamp', '')})")
             daily_lines.append(
-                f"- Added: `+{rec.get('added', 0)}` | Improved: `{rec.get('improved', 0)}` | Quarantined: `{rec.get('quarantined', 0)}` | Live total: `{rec.get('after_total', '')}` | Mean Q: `{rec.get('after_avg_q', '')}`"
+                f"  - Added: +{rec.get('added', 0)} | Improved: {rec.get('improved', 0)} | Quarantined: {rec.get('quarantined', 0)} | Live total: {rec.get('after_total', '')} | Mean Q: {rec.get('after_avg_q', '')}"
             )
-            daily_lines.extend(["", "---", ""])
+            daily_lines.extend(["", "──────────────────────────────────", ""])
 
     daily_report_path = REPORTS_DIR / f"AfterTen_Report_{report_date}.md"
     daily_report_path.write_text("\n".join(daily_lines).strip() + "\n", encoding="utf-8")

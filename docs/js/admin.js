@@ -6,10 +6,10 @@ import {
   MECHANIC_LABELS,
   SLIDER_META,
   THEME_LABELS,
-} from "./config.js?v=13279-admin2";
-import { initFirebase, isFirebaseConfigured } from "./firebaseClient.js?v=13279-admin2";
+} from "./config.js?v=13291-admin12291150";
+import { initFirebase, isFirebaseConfigured } from "./firebaseClient.js?v=13291-admin12291150";
 
-const ADMIN_VERSION = "13279-admin2";
+const ADMIN_VERSION = "13291-admin12291150";
 const REVIEWS_STORAGE_KEY = "afterten_admin_reviews_v1";
 const UI_LANG_STORAGE_KEY = "afterten_admin_uilang_v1";
 
