@@ -285,4 +285,51 @@ assert.ok(round2.deck.every((q) => !seenR1.has(q.id)), "Round 2 should pick 100%
 
 console.log(`PASS 7: Competition engine OK (3p/4p/5p fair rotation, exact scoring & tie ranks, awards, matrix, share text, Round 2 unseen).`);
 
+// 8. Dutch (NL & NL A2) lazy-loaded language packs (if generated)
+for (const lang of ["nl", "nl_a2"]) {
+  const packPath = path.join(root, `docs/data/lang_${lang}.min.json`);
+  if (!fs.existsSync(packPath)) {
+    throw new Error(`Missing language pack: ${packPath}`);
+  }
+  const pack = JSON.parse(fs.readFileSync(packPath, "utf8"));
+  const hydrated = engine.hydrateLanguagePack(lang, pack);
+  assert.equal(hydrated, engine.questions.length, `${lang} pack must hydrate ALL ${engine.questions.length} questions (got ${hydrated})`);
+  for (const q of engine.questions) {
+    const txt = q[`text_${lang}`] || "";
+    assert.ok(txt.length > 0, `Empty text_${lang} on ${q.id}`);
+    assert.ok(!txt.includes("{p1}") && !txt.includes("{p2}") && !txt.includes("{p3}"), `Placeholder leak in text_${lang} on ${q.id}`);
+    if (q.follow_up_en) {
+      const fu = q[`follow_up_${lang}`] || "";
+      assert.ok(fu.length > 0, `Empty follow_up_${lang} on ${q.id}`);
+      assert.ok(!fu.includes("{p1}"), `Placeholder leak in follow_up_${lang} on ${q.id}`);
+    }
+    if (q.twist_variant_en) {
+      const tw = q[`twist_variant_${lang}`] || "";
+      assert.ok(tw.length > 0, `Empty twist_variant_${lang} on ${q.id}`);
+      assert.ok(!tw.includes("{p1}"), `Placeholder leak in twist_variant_${lang} on ${q.id}`);
+    }
+    if (q.dynamic_mode && q.dynamic_text_en) {
+      const dy = q[`dynamic_text_${lang}`] || "";
+      assert.ok(dy.includes("{p1}"), `Missing {p1} in dynamic_text_${lang} on ${q.id}`);
+      if (q.dynamic_mode === "vs2" || q.dynamic_mode === "spotlight2") {
+        assert.ok(dy.includes("{p2}") && !dy.includes("{p3}"), `Bad {p2}/{p3} in dynamic_text_${lang} on ${q.id}`);
+      } else if (q.dynamic_mode === "rank3") {
+        assert.ok(dy.includes("{p2}") && dy.includes("{p3}"), `Missing {p2}/{p3} in dynamic_text_${lang} on ${q.id}`);
+      } else if (q.dynamic_mode === "predict1") {
+        assert.ok(!dy.includes("{p2}") && !dy.includes("{p3}"), `Extra {p2}/{p3} in predict1 dynamic_text_${lang} on ${q.id}`);
+      }
+    }
+    if (q.has_choice_predict) {
+      const cp = q[`choice_prompt_${lang}`] || "";
+      const co = q[`choice_options_${lang}`] || [];
+      assert.ok(cp.includes("{p1}") && !cp.includes("{p2}") && !cp.includes("{p3}"), `Bad choice_prompt_${lang} on ${q.id}`);
+      assert.equal(co.length, q.choice_options_en.length, `Mismatched choice_options_${lang} length on ${q.id}`);
+      assert.ok(co.every((x) => typeof x === "string" && x.length > 0 && !x.includes("{p1}")), `Bad choice_options_${lang} item on ${q.id}`);
+    }
+  }
+  const shareNl = formatCompetitionShareText({ stats: simStats, roomCode: "NL2026", lang });
+  assert.ok(shareNl.includes("NL2026") && shareNl.toLowerCase().includes("winnaar"), `Bad share text for ${lang}`);
+  console.log(`PASS 8 (${lang}): 100% hydrated (${hydrated}/${engine.questions.length}), 0 empty/placeholder leaks, competition share OK.`);
+}
+
 console.log("\nALL RANDOMIZATION & STEERING TESTS PASSED!");

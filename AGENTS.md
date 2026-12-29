@@ -9,15 +9,15 @@
 
 | Metric | Value |
 | :--- | :--- |
-| **Live Production Questions** | **`13,279`** (single-row multi-mode! EN + Light Modern Arabic `الفصحى الخفيفة العصرية`, 100% bilingual parity) |
-| **Global Mean Quality Score** | **`89.85 / 100`** (latest Competition Pack Pro double-check: **`95.00`** quality / **`94.74`** balance / **`96.09`** Arabic!) |
+| **Live Production Questions** | **`13,279`** (single-row multi-mode! **4 languages: EN + Light Modern AR + Natural Dutch `nl` + CEFR A2 Dutch `nl_a2`**, 100% parity!) |
+| **Global Mean Quality Score** | **`89.85 / 100`** (Competition Pack Pro double-check: **`95.00`** quality / **`94.74`** balance / **`96.09`** Arabic; Dutch 160-card NT2 spot-audit: **`86.28`** naturalness / **`87.30`** fidelity / **`83.12`** A2 clarity, `118` polishes applied) |
 | **Interactive Dynamic Cards** | **`3,273`** (`predict1` 2+: **`1,989`**, `vs2` 3+: **`610`**, `spotlight2` 3+: **`322`**, `rank3` 4+: **`352`**) |
 | **Unified `choice_predict` Cards** | **`2,142`** (**ALL triple-mode** — zero duplicate rows! Includes `+574` Competition Wave cards across `have_ever`, `taste_habits`, `social_truths`, `life_priorities`) |
 | **Quarantined Silly/Off-Vibe Cards** | **`2,000`** isolated safely in local `data/quarantined_silly_questions.sqlite` (NOT live) |
 | **Unique Root Domains** | **`268`** |
-| **Web Bundle (`docs/data/questions.min.json`)** | `12,054,610` bytes (`?v=13279-comp1`, `Cache-Control: no-cache`) |
-| **Invariants** | `json_leaks = 0`, `none_leaks = 0`, `esc_quote_leaks = 0`, `broken_placeholders = 0`, `broken_choice_cards = 0`, `cliche_leaks = 0`, `arabic_antipattern_leaks = 0` |
-| **Latest Git Milestone** | **Competition Mode (`🏆 Who Knows Who Best?` / `مسابقة مين فاهم مين؟`)** + End-of-Round Familiarity Report + `+574` new triple-mode Competition cards (`95.00/100`) on `agawady/afterten` (`main`) |
+| **Web Bundles (`docs/data/`)** | `questions.min.json` `12,054,610` B (EN+AR) + lazy `lang_nl.min.json` `5,093,328` B + lazy `lang_nl_a2.min.json` `4,604,641` B (`?v=13279-nl1`, `Cache-Control: no-cache`) |
+| **Invariants** | `json_leaks = 0`, `none_leaks = 0`, `esc_quote_leaks = 0`, `broken_placeholders = 0`, `broken_choice_cards = 0`, `cliche_leaks = 0`, `arabic_antipattern_leaks = 0`, `nl/nl_a2_missing = 0` |
+| **Latest Git Milestone** | **4-Language Release (`EN`, `AR`, `NL`, `NL A2`)**: `13,279` × 2 Dutch translations (`model="pro"`), lazy-loaded packs, 4-language dropdown selector (`v13279-nl1`) on `agawady/afterten` (`main`) |
 
 ### Live Breakdown by Boundary Tier
 | Tier | Slug | Count |
@@ -121,6 +121,7 @@
 13. **Unified Multi-Mode **"Guess My Choice" (`choice_predict`)** Enrichment (`1,568` triple-mode rows, `0` duplicates!):** Migrated 4 columns (`choice_prompt_en/ar`, `choice_options_en/ar`) on `questions` + added Firestore `rooms/{code}/choiceVotes` secret-voting & simultaneous auto-reveal UI + weighted `resolveCardRenderMode()` (tuned in `720243c` to ~`14.3%` `choice_predict` + `10.8%` `dynamic` = **`25.2%`** combined interactive).
 14. **Full-Corpus 12,705-Card Natural Arabic & Anti-Overdetail Polish Sweep (`8,551` rewritten in-place!):** Audited ALL `12,705` live cards across `128` chunks (`11` waves × `12` `model="pro"` Editors). Applied **`8,551` validated rewrites** (`7,379` `stiff_arabic`, `971` `both`, `201` `over_detailed`; `6,486` `text_ar`, `3,900` `follow_up_ar`, `2,603` `twist_variant_ar`, `1,360` `dynamic_text_ar`, `1,218` `text_en`, `588` `choice_prompt_ar`, `416` `dynamic_text_en`, `136` `choice_prompt_en`, `33` `choice_options_en/ar`). Avg length dropped EN `16.75 → 16.18` / AR `15.12 → 14.28`. `0` cards flagged unsalvageable (`quarantined_overdetailed=0`, side-DB pipeline ready in `scripts/apply_polish_sweep.py`). Re-embedded `1,218` changed `text_en` vectors + rebuilt FTS/clusters!
 15. **Competition Mode (`🏆 Who Knows Who Best?`) + `+574` New Triple-Mode Quiz Cards (`13,279` live!):** Generated `900` raw (`30` `Pro` batches across `have_ever`, `taste_habits`, `social_truths`, `life_priorities`) → dual-corpus ONNX dedupe (`660`) → `19` `Pro` Critics (`APPROVE=4, POLISH=591, REJECT=65`) → second-pass dedupe (`+574`, **`95.00/100` quality / `94.74` balance / `96.09` Arabic**; `choice_predict`: `1,568 → 2,142`; total live: **`13,279`**, `avg_q = 89.85`). Built opt-in 3+ player Competition Mode (`competitionEngine.js`, Lobby, fair round-robin targeting, live `🏆 Scores` drawer, End-of-Round Familiarity Report w/ Champion, Leaderboard, Most/Least Familiar Pair, Open Book, Mystery Box, Pairwise Matrix, WhatsApp summary share, Replay Round, Switch to Hangout).
+16. **4-Language Support (`EN` + `AR` + `Nederlands` + `Nederlands A2`) (`13,279 / 13,279` = `100.0%`):** Translated ALL `13,279` live cards into BOTH natural spoken Dutch (`nl`) AND clear CEFR A2 Dutch (`nl_a2`) via `266` parallel `model="pro"` batches + `7`-card repair pass (`0` missing, `0` placeholder leaks). Stratified `160`-card Native Dutch Director & NT2 A2 Examiner spot-audit (`nl_naturalness = 86.28`, `fidelity = 87.30`, `nl_a2_clarity = 83.12`; `118` targeted polishes applied). Migrated 12 Dutch columns in SQLite (`data/engine_backup_pre_dutch.sqlite` saved), built lazy-loaded `docs/data/lang_nl.min.json` (`5.09 MB`) & `docs/data/lang_nl_a2.min.json` (`4.60 MB`), Dutch vibe tags in `taxonomy.json`, full 4-language UI & `I18N.nl` / `I18N.nl_a2`, and sleek topbar 4-language dropdown selector (`v13279-nl1`).
 
 ---
 

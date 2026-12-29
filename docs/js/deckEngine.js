@@ -84,6 +84,7 @@ export class DeckEngine {
   constructor(payload, taxonomy) {
     this.enums = payload.enums;
     this.taxonomy = taxonomy || {};
+    this.loadedLangs = new Set(["en", "ar"]);
     this.byId = new Map();
     this.questions = payload.q.map((row) => {
       const dynamic_mode = row[19] || "";
@@ -135,6 +136,28 @@ export class DeckEngine {
       this.byId.set(q.id, q);
       return q;
     });
+  }
+
+  /**
+   * Hydrates a lazy-loaded language pack (`nl` or `nl_a2`) onto existing question objects in-place.
+   * Pack format: `{ lang: "nl", count: N, m: { [id]: [text, fu, tw, dyn, cp, co[]] } }`
+   */
+  hydrateLanguagePack(lang, pack) {
+    if (!lang || !pack || !pack.m || typeof pack.m !== "object") return 0;
+    let hydrated = 0;
+    for (const [id, tuple] of Object.entries(pack.m)) {
+      const q = this.byId.get(id);
+      if (!q || !Array.isArray(tuple)) continue;
+      q[`text_${lang}`] = tuple[0] || "";
+      q[`follow_up_${lang}`] = tuple[1] || "";
+      q[`twist_variant_${lang}`] = tuple[2] || "";
+      q[`dynamic_text_${lang}`] = tuple[3] || "";
+      q[`choice_prompt_${lang}`] = tuple[4] || "";
+      q[`choice_options_${lang}`] = Array.isArray(tuple[5]) ? tuple[5] : [];
+      hydrated++;
+    }
+    if (hydrated > 0) this.loadedLangs.add(lang);
+    return hydrated;
   }
 
   _isEligibleDynamic(q, cfg, playerCount) {

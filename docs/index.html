@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AfterTen · بعد العاشرة — Bilingual Hangout Question Deck</title>
+  <title>AfterTen · بعد العاشرة — Multilingual Hangout Deck (EN · AR · NL · NL A2)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -24,9 +24,14 @@
       </button>
 
       <div class="topbar-actions">
-        <button id="langToggleBtn" class="pill-btn lang-btn" type="button" aria-label="Switch Language">
-          <span id="langToggleLabel">العربية</span>
-        </button>
+        <div id="langMenuWrap" class="lang-menu-wrap">
+          <button id="langToggleBtn" class="pill-btn lang-btn" type="button" aria-label="Switch Language" aria-haspopup="listbox" aria-expanded="false">
+            <span aria-hidden="true">🌐</span>
+            <span id="langToggleLabel">EN</span>
+            <span class="lang-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="langMenu" class="lang-menu glass-panel hidden" role="listbox" aria-label="Language"></div>
+        </div>
         <button id="openFeedbackBtn" class="pill-btn" type="button">
           <span>📊</span>
           <span id="navFeedbackLabel">Feedback</span>
@@ -559,6 +564,6 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="js/app.js?v=13279-comp2"></script>
+  <script type="module" src="js/app.js?v=13279-nl1"></script>
 </body>
 </html>

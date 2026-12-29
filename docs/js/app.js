@@ -4,6 +4,7 @@ import {
   COMPETITION_LENGTHS,
   DISLIKE_REASONS,
   I18N,
+  LANGUAGES,
   MECHANIC_LABELS,
   PLAY_STYLES,
   PRESETS,
@@ -18,13 +19,13 @@ import {
   computeCompetitionStats,
   countChoiceEligible,
   formatCompetitionShareText,
-} from "./competitionEngine.js?v=13279-comp2";
+} from "./competitionEngine.js?v=13279-nl1";
 import {
   DeckEngine,
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=13279-comp2";
+} from "./deckEngine.js?v=13279-nl1";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -44,27 +45,144 @@ const MAX_SEEN_IDS = 10000;
 
 const TAB_LANG_STORAGE_KEY = "afterten_tab_lang_v1";
 
+const DATA_VERSION = "13279-nl1";
+const VALID_LANGS = new Set(["en", "ar", "nl", "nl_a2"]);
+const langLoadPromises = new Map();
+
+function normalizeLang(v) {
+  return VALID_LANGS.has(v) ? v : "en";
+}
+
+function getLangMeta(lang = state.lang) {
+  return LANGUAGES.find((l) => l.id === lang) || LANGUAGES[0];
+}
+
 function getSavedLang() {
   try {
     const tv = sessionStorage.getItem(TAB_LANG_STORAGE_KEY);
-    if (tv === "ar" || tv === "en") return tv;
+    if (VALID_LANGS.has(tv)) return tv;
   } catch {}
   try {
     const v = localStorage.getItem(LANG_STORAGE_KEY);
-    return v === "ar" ? "ar" : "en";
+    return normalizeLang(v);
   } catch {
     return "en";
   }
 }
 
 function saveLang(lang) {
-  const norm = lang === "ar" ? "ar" : "en";
+  const norm = normalizeLang(lang);
   try {
     sessionStorage.setItem(TAB_LANG_STORAGE_KEY, norm);
   } catch {}
   try {
     localStorage.setItem(LANG_STORAGE_KEY, norm);
   } catch {}
+}
+
+function ml(obj, lang = state.lang) {
+  if (!obj) return "";
+  return obj[lang] || obj.en || "";
+}
+
+function mlKey(obj, prefix, lang = state.lang) {
+  if (!obj) return "";
+  const suffix = lang === "nl_a2" ? "Nl_a2" : lang === "nl" ? "Nl" : lang === "ar" ? "Ar" : "En";
+  return obj[`${prefix}${suffix}`] || obj[`${prefix}En`] || "";
+}
+
+function qField(q, base, lang = state.lang) {
+  if (!q) return "";
+  const val = q[`${base}_${lang}`];
+  if (Array.isArray(val)) return val.length ? val : (q[`${base}_en`] || []);
+  return val || q[`${base}_en`] || "";
+}
+
+async function ensureLanguageLoaded(lang) {
+  const norm = normalizeLang(lang);
+  if (norm === "en" || norm === "ar" || !state.engine) return true;
+  if (state.engine.loadedLangs?.has(norm)) return true;
+  if (langLoadPromises.has(norm)) return langLoadPromises.get(norm);
+
+  const p = (async () => {
+    try {
+      const res = await fetch(`data/lang_${norm}.min.json?v=${DATA_VERSION}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const pack = await res.json();
+      state.engine.hydrateLanguagePack(norm, pack);
+      return true;
+    } catch (err) {
+      console.warn(`Failed to load language pack ${norm}:`, err);
+      return false;
+    } finally {
+      langLoadPromises.delete(norm);
+    }
+  })();
+  langLoadPromises.set(norm, p);
+  return p;
+}
+
+function renderLangMenu() {
+  const menu = $("langMenu");
+  if (!menu) return;
+  menu.textContent = "";
+  for (const l of LANGUAGES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", String(state.lang === l.id));
+    btn.className = `lang-option ${state.lang === l.id ? "active" : ""}`;
+    const txt = document.createElement("span");
+    txt.className = "lang-opt-text";
+    const main = document.createElement("span");
+    main.textContent = l.label;
+    txt.appendChild(main);
+    if (l.sub) {
+      const sub = document.createElement("span");
+      sub.className = "lang-opt-sub";
+      sub.textContent = l.sub;
+      txt.appendChild(sub);
+    }
+    btn.appendChild(txt);
+    if (state.lang === l.id) {
+      const chk = document.createElement("span");
+      chk.className = "lang-opt-check";
+      chk.textContent = "✓";
+      btn.appendChild(chk);
+    }
+    btn.addEventListener("click", async () => {
+      closeLangMenu();
+      await selectLanguage(l.id);
+    });
+    menu.appendChild(btn);
+  }
+}
+
+function closeLangMenu() {
+  const menu = $("langMenu");
+  const btn = $("langToggleBtn");
+  if (menu) menu.classList.add("hidden");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+async function selectLanguage(nextLang) {
+  const target = normalizeLang(nextLang);
+  if ((target === "nl" || target === "nl_a2") && state.engine && !state.engine.loadedLangs?.has(target)) {
+    const banner = $("loadingBanner");
+    $("loadingText").textContent = target === "nl_a2" ? "Makkelijk Nederlands laden…" : "Nederlands laden…";
+    if (banner) banner.classList.remove("hidden");
+    const ok = await ensureLanguageLoaded(target);
+    if (banner) banner.classList.add("hidden");
+    if (!ok) {
+      showToast(target === "nl_a2" ? "Kon Nederlands A2 niet laden." : "Kon Nederlands niet laden.");
+      return;
+    }
+  }
+  state.lang = target;
+  saveLang(state.lang);
+  setDocumentLanguageAndTier();
+  renderCurrentView();
+  if (!$("feedbackModal").classList.contains("hidden")) renderFeedbackModal();
 }
 
 function loadTabSession() {
@@ -309,8 +427,9 @@ function canControlRoom() {
 
 function setDocumentLanguageAndTier() {
   const html = document.documentElement;
-  html.lang = state.lang;
-  html.dir = state.lang === "ar" ? "rtl" : "ltr";
+  const meta = getLangMeta(state.lang);
+  html.lang = meta.htmlLang;
+  html.dir = meta.dir;
 
   let tier = 3;
   if (state.view === "room" && state.room.deck[state.room.cardIdx]) {
@@ -584,7 +703,8 @@ function renderStaticI18n() {
     $("brandTitle").textContent = t("brandName");
   }
   $("brandSub").textContent = t("brandSub");
-  $("langToggleLabel").textContent = state.lang === "en" ? "العربية" : "English";
+  $("langToggleLabel").textContent = getLangMeta(state.lang).short;
+  renderLangMenu();
   $("navFeedbackLabel").textContent = t("navFeedback");
   $("loadingText").textContent = t("loadingData");
 
@@ -737,9 +857,9 @@ function renderCurrentView() {
 function renderSliderItem(meta, val, onChange) {
   const wrap = document.createElement("div");
   wrap.className = "slider-item";
-  const label = state.lang === "ar" ? meta.ar : meta.en;
-  const low = state.lang === "ar" ? meta.lowAr : meta.lowEn;
-  const high = state.lang === "ar" ? meta.highAr : meta.highEn;
+  const label = ml(meta);
+  const low = mlKey(meta, "low");
+  const high = mlKey(meta, "high");
 
   wrap.innerHTML = `
     <div class="slider-label-row">
@@ -769,7 +889,7 @@ function toggleTierInArray(arr, level) {
 }
 
 function formatTiersCompact(tiers) {
-  const prefix = state.lang === "ar" ? "ت" : "T";
+  const prefix = state.lang === "ar" ? "ت" : (state.lang === "nl" || state.lang === "nl_a2") ? "N" : "T";
   return [...tiers].sort((a, b) => a - b).map((n) => `${prefix}${n}`).join("+");
 }
 
@@ -786,17 +906,21 @@ function updateCreateMatchCounter() {
 
   const preset = PRESETS.find((p) => p.id === cfg.presetId);
   const vibeText = isComp
-    ? `🏆 ${state.lang === "ar" ? "مسابقة" : "Competition"}`
+    ? `🏆 ${state.lang === "ar" ? "مسابقة" : state.lang === "nl_a2" ? "Quiz" : state.lang === "nl" ? "Quiz" : "Competition"}`
     : preset
-      ? `${preset.icon} ${state.lang === "ar" ? preset.ar : preset.en}`
+      ? `${preset.icon} ${ml(preset)}`
       : `🎛️ ${t("customVibeLabel")}`;
   $("launchSummaryText").textContent = `${vibeText} · ${tiersText}`;
 
   const rel = RELATIONSHIP_LABELS.find((r) => r.id === cfg.relationship);
-  const relText = rel ? (state.lang === "ar" ? rel.ar : rel.en) : "";
+  const relText = rel ? ml(rel) : "";
   const topicCount = (cfg.categories?.length || 0) + (cfg.themes?.length || 0);
   const topicText = topicCount > 0
-    ? (state.lang === "ar" ? `${topicCount} فلاتر محددة` : `${topicCount} filters active`)
+    ? (state.lang === "ar"
+        ? `${topicCount} فلاتر محددة`
+        : (state.lang === "nl" || state.lang === "nl_a2")
+          ? `${topicCount} filters actief`
+          : `${topicCount} filters active`)
     : t("allTopicsLabel");
   $("advancedSummaryText").textContent = `${relText} · ${t("slidersShortLabel")} · ${topicText}`;
 
@@ -827,7 +951,7 @@ function renderCreateView() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `chip ${cfg.relationship === r.id ? "active" : ""}`;
-    btn.textContent = state.lang === "ar" ? r.ar : r.en;
+    btn.textContent = ml(r);
     btn.addEventListener("click", () => {
       cfg.relationship = r.id;
       if ((r.id === "strangers" || r.id === "coworkers") && cfg.selectedTiers.some((x) => x > 2)) {
@@ -853,14 +977,14 @@ function renderCreateView() {
       const badge = rm.id === "hangout"
         ? `<span class="default-badge">${t("defaultBadge")}</span>`
         : `<span class="preset-tier-pill">${t("compMinPlayersBadge")}</span>`;
-      btn.innerHTML = `<span>${rm.icon} ${state.lang === "ar" ? rm.ar : rm.en}</span>${badge}`;
+      btn.innerHTML = `<span>${rm.icon} ${ml(rm)}</span>${badge}`;
       btn.addEventListener("click", () => {
         cfg.roomMode = rm.id;
         renderCreateView();
       });
       modeWrap.appendChild(btn);
     }
-    $("roomModeDescHint").textContent = state.lang === "ar" ? activeMode.descAr : activeMode.descEn;
+    $("roomModeDescHint").textContent = mlKey(activeMode, "desc");
   }
 
   const isCompCfg = (cfg.roomMode || "hangout") === "competition";
@@ -876,7 +1000,7 @@ function renderCreateView() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `playstyle-seg-btn ${curRpp === cl.id ? "active" : ""}`;
-      btn.textContent = `${cl.icon} ${state.lang === "ar" ? cl.ar : cl.en}`;
+      btn.textContent = `${cl.icon} ${ml(cl)}`;
       btn.addEventListener("click", () => {
         cfg.roundsPerPlayer = cl.id;
         renderCreateView();
@@ -898,7 +1022,8 @@ function renderCreateView() {
     btn.type = "button";
     btn.className = `tier-btn ${active ? "active" : ""}`;
     btn.style.setProperty("--t-color", bm.color);
-    const label = state.lang === "ar" ? `ت${bm.level} · ${bm.shortAr}` : `T${bm.level} · ${bm.shortEn}`;
+    const tPrefix = state.lang === "ar" ? "ت" : (state.lang === "nl" || state.lang === "nl_a2") ? "N" : "T";
+    const label = `${tPrefix}${bm.level} · ${mlKey(bm, "short")}`;
     btn.innerHTML = `<span>${label}</span><span class="tier-check">${active ? "✓" : "+"}</span>`;
     btn.addEventListener("click", () => {
       cfg.selectedTiers = toggleTierInArray(cfg.selectedTiers, bm.level);
@@ -920,14 +1045,14 @@ function renderCreateView() {
     btn.type = "button";
     btn.className = `playstyle-seg-btn ${isActive ? "active" : ""}`;
     const defBadge = ps.id === "everyone_answers" ? `<span class="default-badge">${t("defaultBadge")}</span>` : "";
-    btn.innerHTML = `<span>${ps.icon} ${state.lang === "ar" ? ps.ar : ps.en}</span>${defBadge}`;
+    btn.innerHTML = `<span>${ps.icon} ${ml(ps)}</span>${defBadge}`;
     btn.addEventListener("click", () => {
       cfg.playStyle = ps.id;
       renderCreateView();
     });
     psWrap.appendChild(btn);
   }
-  $("playStyleDescHint").textContent = state.lang === "ar" ? activePs.descAr : activePs.descEn;
+  $("playStyleDescHint").textContent = mlKey(activePs, "desc");
 
   // Player-name dynamic cards toggle (auto-activates at 3+ players)
   const pnOn = cfg.playerNamesMode !== false;
@@ -936,7 +1061,9 @@ function renderCreateView() {
     pnBtn.classList.toggle("active", pnOn);
     pnBtn.setAttribute("aria-pressed", String(pnOn));
     $("createPlayerNamesLabel").textContent = t("playerNamesToggleLabel");
-    $("createPlayerNamesState").textContent = pnOn ? (state.lang === "ar" ? "تلقائي" : "AUTO") : (state.lang === "ar" ? "مغلق" : "OFF");
+    $("createPlayerNamesState").textContent = pnOn
+      ? (state.lang === "ar" ? "تلقائي" : "AUTO")
+      : (state.lang === "ar" ? "مغلق" : (state.lang === "nl" || state.lang === "nl_a2") ? "UIT" : "OFF");
     $("createPlayerNamesHint").textContent = pnOn ? t("playerNamesHintWaiting") : t("playerNamesHintOff");
   }
 
@@ -951,10 +1078,10 @@ function renderCreateView() {
     const defBadge = p.id === "chill_hangout" ? `<span class="default-badge">${t("defaultBadge")}</span>` : "";
     card.innerHTML = `
       <div class="preset-top-row">
-        <span class="preset-head"><span>${p.icon}</span><span>${state.lang === "ar" ? p.ar : p.en}</span></span>
+        <span class="preset-head"><span>${p.icon}</span><span>${ml(p)}</span></span>
         <span class="preset-tags">${defBadge}${tierBadge}</span>
       </div>
-      <span class="preset-desc">${state.lang === "ar" ? p.descAr : p.descEn}</span>
+      <span class="preset-desc">${mlKey(p, "desc")}</span>
     `;
     card.addEventListener("click", () => {
       cfg.presetId = p.id;
@@ -980,7 +1107,7 @@ function renderCreateView() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `chip ${active ? "active" : ""}`;
-    btn.textContent = `${meta.icon} ${state.lang === "ar" ? meta.ar : meta.en}`;
+    btn.textContent = `${meta.icon} ${ml(meta)}`;
     btn.addEventListener("click", () => {
       cfg.presetId = "custom";
       if (active) cfg.categories = cfg.categories.filter((c) => c !== slug);
@@ -998,7 +1125,7 @@ function renderCreateView() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `chip ${active ? "active" : ""}`;
-    btn.textContent = `${meta.icon} ${state.lang === "ar" ? meta.ar : meta.en}`;
+    btn.textContent = `${meta.icon} ${ml(meta)}`;
     btn.addEventListener("click", () => {
       if (active) cfg.themes = cfg.themes.filter((x) => x !== slug);
       else cfg.themes.push(slug);
@@ -1214,7 +1341,9 @@ function renderRoomPlayers() {
     roomPnBtn.setAttribute("aria-pressed", String(pnEnabled));
     roomPnBtn.textContent = state.lang === "ar"
       ? `🎲 أسئلة بالأسامي: ${pnEnabled ? "مفعّلة" : "مغلقة"}`
-      : `🎲 Player-Name Cards: ${pnEnabled ? "ON" : "OFF"}`;
+      : (state.lang === "nl" || state.lang === "nl_a2")
+        ? `🎲 Naamkaarten: ${pnEnabled ? "AAN" : "UIT"}`
+        : `🎲 Player-Name Cards: ${pnEnabled ? "ON" : "OFF"}`;
     const pnHint = $("roomPlayerNamesHint");
     if (pnHint) {
       pnHint.textContent = !pnEnabled
@@ -1319,7 +1448,7 @@ function renderRoomSliders() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `tier-mini-btn ${r.cfg.playStyle === ps.id ? "active" : ""}`;
-    btn.textContent = `${ps.icon} ${state.lang === "ar" ? ps.ar : ps.en}`;
+    btn.textContent = `${ps.icon} ${ml(ps)}`;
     btn.addEventListener("click", () => {
       r.cfg.playStyle = ps.id;
       renderRoomSliders();
@@ -1339,7 +1468,8 @@ function renderRoomSliders() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `tier-mini-btn ${active ? "active" : ""}`;
-    btn.textContent = state.lang === "ar" ? `ت${bm.level}` : `T${bm.level}`;
+    const tPrefix = state.lang === "ar" ? "ت" : (state.lang === "nl" || state.lang === "nl_a2") ? "N" : "T";
+    btn.textContent = `${tPrefix}${bm.level}`;
     btn.addEventListener("click", () => {
       r.cfg.selectedTiers = toggleTierInArray(r.cfg.selectedTiers || [1, 2, 3], bm.level);
       recalibrateLiveDeck();
@@ -1404,7 +1534,9 @@ function renderLeaderboardRows(container, stats) {
 
     const right = document.createElement("div");
     right.className = "lb-score-wrap";
-    const unit = state.lang === "en" && row.score === 1 ? "pt" : t("compPtsLabel");
+    const unit = row.score === 1
+      ? (state.lang === "en" ? "pt" : (state.lang === "nl" || state.lang === "nl_a2") ? "punt" : t("compPtsLabel"))
+      : t("compPtsLabel");
     right.textContent = `${row.score} ${unit} · ${row.accuracy}%`;
     top.appendChild(left);
     top.appendChild(right);
@@ -1478,7 +1610,7 @@ function renderCompetitionLobby() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `playstyle-seg-btn ${rpp === cl.id ? "active" : ""}`;
-      btn.textContent = `${cl.icon} ${state.lang === "ar" ? cl.ar : cl.en}`;
+      btn.textContent = `${cl.icon} ${ml(cl)}`;
       btn.addEventListener("click", () => {
         r.cfg.roundsPerPlayer = cl.id;
         saveActiveSession();
@@ -1591,7 +1723,11 @@ function renderCompetitionReport() {
     const thead = document.createElement("thead");
     const hRow = document.createElement("tr");
     const corner = document.createElement("th");
-    corner.textContent = state.lang === "ar" ? "المُخمّن \\ الهدف" : "Guesser \\ Target";
+    corner.textContent = state.lang === "ar"
+      ? "المُخمّن \\ الهدف"
+      : (state.lang === "nl" || state.lang === "nl_a2")
+        ? "Rader \\ Doelwit"
+        : "Guesser \\ Target";
     hRow.appendChild(corner);
     for (const tg of stats.players) {
       const th = document.createElement("th");
@@ -1806,7 +1942,7 @@ function renderRoomView() {
     badgesEl.appendChild(span);
   };
 
-  if (tierMeta) addTag(state.lang === "ar" ? tierMeta.ar : tierMeta.en, "meta-tag tier");
+  if (tierMeta) addTag(ml(tierMeta), "meta-tag tier");
   if (renderMode === "choice_predict" && activeDynNames.length > 0) {
     addTag(t("dynBadgeChoicePredict"), "meta-tag choice");
   } else if (renderMode === "dynamic" && q.dynamic_mode && activeDynNames.length > 0) {
@@ -1820,14 +1956,14 @@ function renderRoomView() {
             : "dynBadgeVs2";
     addTag(t(dKey), "meta-tag dyn");
   }
-  if (catMeta) addTag(`${catMeta.icon} ${state.lang === "ar" ? catMeta.ar : catMeta.en}`);
-  if (mechMeta) addTag(state.lang === "ar" ? mechMeta.ar : mechMeta.en);
+  if (catMeta) addTag(`${catMeta.icon} ${ml(catMeta)}`);
+  if (mechMeta) addTag(ml(mechMeta));
   addTag(state.lang === "ar" ? `${q.est_discussion_mins} د` : `${q.est_discussion_mins}m`);
   if (q.is_theme_sprinkle) {
     for (const th of q.theme_flavors) {
       if (THEME_LABELS[th]) {
         const tm = THEME_LABELS[th];
-        addTag(`${tm.icon} ${state.lang === "ar" ? tm.ar : tm.en}`);
+        addTag(`${tm.icon} ${ml(tm)}`);
       }
     }
   }
@@ -1866,24 +2002,25 @@ function renderRoomView() {
     }
   };
 
+  const peekLang = state.lang === "en" ? "ar" : "en";
   const primaryTemplate =
     renderMode === "choice_predict" && activeDynNames.length > 0
-      ? (state.lang === "ar" ? q.choice_prompt_ar : q.choice_prompt_en)
+      ? qField(q, "choice_prompt", state.lang)
       : renderMode === "dynamic" && activeDynNames.length > 0
-        ? (state.lang === "ar" ? q.dynamic_text_ar : q.dynamic_text_en)
-        : (state.lang === "ar" ? q.text_ar : q.text_en);
+        ? qField(q, "dynamic_text", state.lang)
+        : qField(q, "text", state.lang);
   const secondaryTemplate =
     renderMode === "choice_predict" && activeDynNames.length > 0
-      ? (state.lang === "ar" ? q.choice_prompt_en : q.choice_prompt_ar)
+      ? qField(q, "choice_prompt", peekLang)
       : renderMode === "dynamic" && activeDynNames.length > 0
-        ? (state.lang === "ar" ? q.dynamic_text_en : q.dynamic_text_ar)
-        : (state.lang === "ar" ? q.text_en : q.text_ar);
+        ? qField(q, "dynamic_text", peekLang)
+        : qField(q, "text", peekLang);
 
   renderCardTemplate($("cardQuestionText"), primaryTemplate, activeDynNames);
   const peekEl = $("cardPeekText");
   if (r.peekOtherLang) {
     renderCardTemplate(peekEl, secondaryTemplate, activeDynNames);
-    peekEl.dir = state.lang === "ar" ? "ltr" : "rtl";
+    peekEl.dir = peekLang === "ar" ? "rtl" : "ltr";
     peekEl.classList.remove("hidden");
   } else {
     peekEl.classList.add("hidden");
@@ -1894,8 +2031,8 @@ function renderRoomView() {
   renderChoiceStage(q, renderMode, activeDynNames);
 
   // Follow-up & Twist & Card DNA
-  const fuText = state.lang === "ar" ? q.follow_up_ar : q.follow_up_en;
-  const twText = state.lang === "ar" ? q.twist_variant_ar : q.twist_variant_en;
+  const fuText = qField(q, "follow_up", state.lang);
+  const twText = qField(q, "twist_variant", state.lang);
   $("toggleFollowUpBtn").classList.toggle("hidden", !fuText);
   $("toggleTwistBtn").classList.toggle("hidden", !twText);
   $("toggleFollowUpBtn").classList.toggle("active", r.showFollowUp);
@@ -1917,12 +2054,14 @@ function renderRoomView() {
   const dnaPanel = $("dnaPanel");
   if (r.showDna) {
     const scoreCells = SLIDER_META.map((m) => {
-      const lbl = state.lang === "ar" ? m.ar : m.en;
+      const lbl = ml(m);
       return `<div><strong>${lbl}:</strong> ${q.scores[m.idx]}</div>`;
     }).join("");
-    const vibes = q.vibe_tags.map((v) => state.taxonomy[v]?.[state.lang === "ar" ? "label_ar" : "label_en"] || v).join(" · ");
+    const taxKey = state.lang === "ar" ? "label_ar" : state.lang === "nl_a2" ? "label_nl_a2" : state.lang === "nl" ? "label_nl" : "label_en";
+    const vibes = q.vibe_tags.map((v) => state.taxonomy[v]?.[taxKey] || state.taxonomy[v]?.label_en || v).join(" · ");
+    const tagHeading = state.lang === "ar" ? "الوسوم:" : (state.lang === "nl" || state.lang === "nl_a2") ? "Tags:" : "Vibe Tags:";
     dnaPanel.innerHTML = `
-      <div><strong>${state.lang === "ar" ? "الوسوم:" : "Vibe Tags:"}</strong> ${vibes} · Q=${q.quality_score}</div>
+      <div><strong>${tagHeading}</strong> ${vibes} · Q=${q.quality_score}</div>
       <div class="dna-grid">${scoreCells}</div>
     `;
     dnaPanel.classList.remove("hidden");
@@ -1943,7 +2082,7 @@ function renderRoomView() {
       const b = document.createElement("button");
       b.type = "button";
       b.className = `chip ${existingVote?.reason === dr.id ? "active" : ""}`;
-      b.textContent = state.lang === "ar" ? dr.ar : dr.en;
+      b.textContent = ml(dr);
       b.addEventListener("click", () => {
         recordCardVote("down", dr.id);
         r.showDislikeReasons = false;
@@ -2104,8 +2243,9 @@ function renderChoiceStage(q, renderMode, activeDynNames) {
     actorBar.classList.add("hidden");
   }
 
-  const options = state.lang === "ar" ? q.choice_options_ar : q.choice_options_en;
-  const altOptions = state.lang === "ar" ? q.choice_options_en : q.choice_options_ar;
+  const peekLang = state.lang === "en" ? "ar" : "en";
+  const options = qField(q, "choice_options", state.lang);
+  const altOptions = qField(q, "choice_options", peekLang);
   const letters = state.lang === "ar" ? ["أ", "ب", "ج", "د", "هـ"] : ["A", "B", "C", "D", "E"];
   const myChoiceIdx = votesMap[activeVoterKey]?.choiceIdx;
   const targetChoiceIdx = votesMap[targetKey]?.choiceIdx;
@@ -2132,7 +2272,7 @@ function renderChoiceStage(q, renderMode, activeDynNames) {
     if (r.peekOtherLang && altOptions[idx]) {
       const peekSub = document.createElement("span");
       peekSub.className = "choice-opt-peek";
-      peekSub.dir = state.lang === "ar" ? "ltr" : "rtl";
+      peekSub.dir = peekLang === "ar" ? "rtl" : "ltr";
       peekSub.textContent = altOptions[idx];
       txtWrap.appendChild(peekSub);
     }
@@ -2279,11 +2419,12 @@ function renderFeedbackModal() {
     const row = document.createElement("div");
     row.className = "feedback-row";
     const icon = ev.vote === "up" ? "👍" : ev.vote === "down" ? "👎" : "⏭️";
-    const text = state.lang === "ar" && ev.text_ar ? ev.text_ar : ev.text_en || ev.question_id;
+    const qObj = state.engine?.byId.get(ev.question_id);
+    const text = (qObj && qField(qObj, "text", state.lang)) || (state.lang === "ar" && ev.text_ar ? ev.text_ar : ev.text_en || ev.question_id);
     const tierObj = BOUNDARY_META.find((b) => b.id === ev.boundary_tier);
-    const tierLabel = tierObj ? (state.lang === "ar" ? tierObj.ar : tierObj.en) : (ev.boundary_tier || "");
+    const tierLabel = tierObj ? ml(tierObj) : (ev.boundary_tier || "");
     const reasonObj = ev.reason ? DISLIKE_REASONS.find((d) => d.id === ev.reason) : null;
-    const reasonLabel = reasonObj ? (state.lang === "ar" ? reasonObj.ar : reasonObj.en) : (ev.reason || "");
+    const reasonLabel = reasonObj ? ml(reasonObj) : (ev.reason || "");
 
     const left = document.createElement("div");
     const qLine = document.createElement("div");
@@ -2347,12 +2488,22 @@ function bindEvents() {
     });
   }
 
-  $("langToggleBtn").addEventListener("click", () => {
-    state.lang = state.lang === "en" ? "ar" : "en";
-    saveLang(state.lang);
-    setDocumentLanguageAndTier();
-    renderCurrentView();
-    if (!$("feedbackModal").classList.contains("hidden")) renderFeedbackModal();
+  $("langToggleBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = $("langMenu");
+    if (!menu) return;
+    const willOpen = menu.classList.contains("hidden");
+    if (willOpen) {
+      renderLangMenu();
+      menu.classList.remove("hidden");
+      $("langToggleBtn").setAttribute("aria-expanded", "true");
+    } else {
+      closeLangMenu();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    const wrap = $("langMenuWrap");
+    if (wrap && !wrap.contains(e.target)) closeLangMenu();
   });
 
   $("goCreateBtn").addEventListener("click", () => switchView("create"));
@@ -2783,6 +2934,10 @@ function bindEvents() {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if ($("langMenu") && !$("langMenu").classList.contains("hidden")) {
+        closeLangMenu();
+        return;
+      }
       if (!$("tier5ConfirmModal").classList.contains("hidden")) {
         $("tier5ConfirmModal").classList.add("hidden");
         return;
@@ -2875,13 +3030,16 @@ async function init() {
 
   try {
     const [qRes, tRes] = await Promise.all([
-      fetch("data/questions.min.json?v=13279-comp2"),
-      fetch("data/taxonomy.json?v=13279-comp2"),
+      fetch(`data/questions.min.json?v=${DATA_VERSION}`),
+      fetch(`data/taxonomy.json?v=${DATA_VERSION}`),
     ]);
     const payload = await qRes.json();
     const taxonomy = await tRes.json();
     state.engine = new DeckEngine(payload, taxonomy);
     state.taxonomy = taxonomy;
+    if (state.lang === "nl" || state.lang === "nl_a2") {
+      await ensureLanguageLoaded(state.lang);
+    }
     $("loadingBanner").classList.add("hidden");
     renderStaticI18n();
   } catch (err) {

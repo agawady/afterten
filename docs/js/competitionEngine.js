@@ -432,6 +432,44 @@ export function formatCompetitionShareText({ stats, roomCode, lang = "en" }) {
     }
     lines.push("");
     lines.push("العبوا معانا: https://afterten.web.app/");
+  } else if (lang === "nl" || lang === "nl_a2") {
+    const a2 = lang === "nl_a2";
+    lines.push(a2
+      ? `🏆 AfterTen Quiz Uitslag · Kamer ${roomCode}`
+      : `🏆 AfterTen Uitslag · Kamer ${roomCode}`);
+    lines.push(`(${stats.completedCards} van de ${stats.totalCards} kaarten gespeeld)`);
+    if (stats.champions.length === 1) {
+      lines.push(a2 ? `👑 Winnaar: ${stats.champions[0]}` : `👑 Winnaar van de avond: ${stats.champions[0]}`);
+    } else if (stats.champions.length > 1) {
+      lines.push(a2 ? `👑 Winnaars: ${stats.champions.join(" & ")}` : `👑 Gedeelde winnaars: ${stats.champions.join(" & ")}`);
+    }
+    lines.push("");
+    lines.push(a2 ? "📊 Punten:" : "📊 Eindstand:");
+    for (const row of stats.leaderboard) {
+      const unit = row.score === 1 ? "punt" : "punten";
+      lines.push(`#${row.rank} ${row.name} — ${row.score} ${unit} (${row.accuracy}%)`);
+    }
+    lines.push("");
+    if (stats.mostFamiliarPair) {
+      const p = stats.mostFamiliarPair;
+      lines.push(`💞 Kennen elkaar het best: ${p.a} & ${p.b} (${p.mutualPct}% · ${p.mutualHits}/${p.mutualAttempts})`);
+    }
+    if (stats.leastFamiliarPair) {
+      const p = stats.leastFamiliarPair;
+      lines.push(a2
+        ? `🧊 Nog even beter leren kennen: ${p.a} & ${p.b} (${p.mutualPct}% · ${p.mutualHits}/${p.mutualAttempts})`
+        : `🧊 Nog een avondje nodig: ${p.a} & ${p.b} (${p.mutualPct}% · ${p.mutualHits}/${p.mutualAttempts})`);
+    }
+    if (stats.openBook) {
+      lines.push(`📖 Open boek: ${stats.openBook.name} (${stats.openBook.pct}%)`);
+    }
+    if (stats.hardestToRead) {
+      lines.push(a2
+        ? `🎭 Moeilijk te raden: ${stats.hardestToRead.name} (${stats.hardestToRead.pct}%)`
+        : `🎭 Mysterie van de avond: ${stats.hardestToRead.name} (${stats.hardestToRead.pct}%)`);
+    }
+    lines.push("");
+    lines.push("Speel mee: https://afterten.web.app/");
   } else {
     lines.push(`🏆 AfterTen Competition Results · Room ${roomCode}`);
     lines.push(`(${stats.completedCards} of ${stats.totalCards} cards completed)`);
