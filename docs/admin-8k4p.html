@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/admin.css?v=13279-admin1" />
+  <link rel="stylesheet" href="css/admin.css?v=13279-admin2" />
 </head>
 <body>
   <div class="ambient-glow" aria-hidden="true"></div>
@@ -72,10 +72,10 @@
         </div>
         <div class="glass-panel kpi-card">
           <span class="kpi-label" id="kpiAvgLabel">متوسط السكور</span>
-          <strong class="kpi-value amber" id="kpiAvgVal">—</strong>
+          <strong class="kpi-value amber" id="kpiAvgVal" dir="ltr">—</strong>
           <small class="kpi-sub" id="kpiAvgSub">للمجموعة المعروضة</small>
         </div>
-        <div class="glass-panel kpi-card">
+        <div class="glass-panel kpi-card kpi-card-wide-mobile">
           <span class="kpi-label" id="kpiReviewedLabel">ملاحظاتك المحفوظة</span>
           <strong class="kpi-value violet" id="kpiReviewedVal">0</strong>
           <small class="kpi-sub" id="kpiReviewedSub">قرار أو كومنت</small>
@@ -177,12 +177,12 @@
             </label>
 
             <label class="field">
-              <span id="lblMinScore">من سكور (≥) <small class="hint-inline">0–10 أو 0–100</small></span>
+              <span id="lblMinScore"><span id="lblMinScoreTxt">من سكور (≥)</span> <small class="hint-inline" id="hintMinScore">0–10 أو 0–100</small></span>
               <input id="minScoreInput" type="number" step="0.1" min="0" max="100" inputmode="decimal" placeholder="مثال: 8 أو 85" />
             </label>
 
             <label class="field">
-              <span id="lblMaxScore">إلى سكور (≤) <small class="hint-inline">0–10 أو 0–100</small></span>
+              <span id="lblMaxScore"><span id="lblMaxScoreTxt">إلى سكور (≤)</span> <small class="hint-inline" id="hintMaxScore">0–10 أو 0–100</small></span>
               <input id="maxScoreInput" type="number" step="0.1" min="0" max="100" inputmode="decimal" placeholder="مثال: 8.9 أو 89" />
             </label>
 
@@ -306,6 +306,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/admin.js?v=13279-admin1"></script>
+  <script type="module" src="js/admin.js?v=13279-admin2"></script>
 </body>
 </html>

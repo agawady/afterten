@@ -6,10 +6,10 @@ import {
   MECHANIC_LABELS,
   SLIDER_META,
   THEME_LABELS,
-} from "./config.js?v=13279-admin1";
-import { initFirebase, isFirebaseConfigured } from "./firebaseClient.js?v=13279-admin1";
+} from "./config.js?v=13279-admin2";
+import { initFirebase, isFirebaseConfigured } from "./firebaseClient.js?v=13279-admin2";
 
-const ADMIN_VERSION = "13279-admin1";
+const ADMIN_VERSION = "13279-admin2";
 const REVIEWS_STORAGE_KEY = "afterten_admin_reviews_v1";
 const UI_LANG_STORAGE_KEY = "afterten_admin_uilang_v1";
 
@@ -1068,7 +1068,7 @@ function renderTable() {
       ? `<div class="reason-banner">
           <strong>${escHtml(t("reasonLabel"))}</strong> ${escHtml(reasonLabel(item.reason_code))}
           <code>${escHtml(item.reason_code)}</code>
-          ${item.reason_note ? `<div>${escHtml(item.reason_note)}</div>` : ""}
+          ${item.reason_note ? `<div dir="ltr" style="text-align:start;margin-top:3px">${escHtml(item.reason_note)}</div>` : ""}
         </div>`
       : "";
 
@@ -1291,6 +1291,73 @@ function applyUiLang() {
   Array.from($("statusSelect").options).forEach((opt) => {
     if (stMap[opt.value]) opt.textContent = stMap[opt.value];
   });
+
+  // Translate all remaining filter field labels & option texts cleanly
+  const lbls = isEn
+    ? {
+        lblStatus: "Status",
+        lblCategory: "Category",
+        lblMechanic: "Answer Mechanic",
+        lblTheme: "Theme Flavor",
+        lblMode: "Card Mode",
+        lblScoreMetric: "Score Metric",
+        lblMinScoreTxt: "Min Score (≥)",
+        hintMinScore: "0–10 or 0–100",
+        lblMaxScoreTxt: "Max Score (≤)",
+        hintMaxScore: "0–10 or 0–100",
+        lblDeleteReason: "Delete Reason",
+        lblReviewFilter: "Review Status",
+        lblSort: "Sort By",
+        lblLimit: "Limit (Top/Worst N)",
+        lblPageSize: "Rows per Page",
+      }
+    : {
+        lblStatus: "الحالة",
+        lblCategory: "التصنيف",
+        lblMechanic: "نوع الإجابة / الميكانيك",
+        lblTheme: "الموضوع (Theme)",
+        lblMode: "شكل الكارت",
+        lblScoreMetric: "معيار السكور",
+        lblMinScoreTxt: "من سكور (≥)",
+        hintMinScore: "0–10 أو 0–100",
+        lblMaxScoreTxt: "إلى سكور (≤)",
+        hintMaxScore: "0–10 أو 0–100",
+        lblDeleteReason: "سبب الحذف",
+        lblReviewFilter: "حالة مراجعتك",
+        lblSort: "الترتيب",
+        lblLimit: "حد العرض (أسوأ/أعلى N)",
+        lblPageSize: "عدد الصفوف بالصفحة",
+      };
+  for (const [id, text] of Object.entries(lbls)) {
+    if ($(id)) $(id).textContent = text;
+  }
+  $("minScoreInput").placeholder = isEn ? "e.g. 8 or 85" : "مثال: 8 أو 85";
+  $("maxScoreInput").placeholder = isEn ? "e.g. 8.9 or 89" : "مثال: 8.9 أو 89";
+
+  const optMaps = {
+    modeSelect: isEn
+      ? { all: "All", standard: "Standard", dynamic: "Dynamic Names", choice_predict: "Choice Predict" }
+      : { all: "الكل", standard: "عادي (Standard)", dynamic: "ديناميكي بالأسماء", choice_predict: "توقع واختيارات" },
+    scoreMetricSelect: isEn
+      ? { quality: "Overall Quality", engagement: "Engagement", originality: "Originality", translation: "Translation", arabic: "Arabic Naturalness" }
+      : { quality: "الجودة الكلية", engagement: "التفاعل (Engagement)", originality: "الأصالة (Originality)", translation: "دقة الترجمة", arabic: "طبيعية العربي" },
+    reviewFilterSelect: isEn
+      ? { all: "All", any_reviewed: "Has Action or Comment", unreviewed: "Unreviewed", delete: "Action: Delete 🗑️", edit: "Action: Edit ✏️", restore: "Action: Restore ♻️", keep: "Action: Keep ✅", has_comment: "Has Comment Only 💬" }
+      : { all: "الكل", any_reviewed: "عليها قرار أو كومنت", unreviewed: "لم تُراجع بعد", delete: "قرار: حذف 🗑️", edit: "قرار: تعديل ✏️", restore: "قرار: استرجاع ♻️", keep: "قرار: تمام ✅", has_comment: "عليها كومنت فقط 💬" },
+    sortSelect: isEn
+      ? { quality_asc: "Quality: Worst First ↑", quality_desc: "Quality: Best First ↓", eng_asc: "Engagement: Lowest ↑", orig_asc: "Originality: Lowest ↑", ar_asc: "Arabic: Lowest ↑", tier_asc: "Tier: 1 → 5", tier_desc: "Tier: 5 → 1", player_down_desc: "👎 Player Downvotes ↓", reviewed_desc: "Recently Reviewed ↓" }
+      : { quality_asc: "الجودة: من الأسوأ للأفضل ↑", quality_desc: "الجودة: من الأفضل للأسوأ ↓", eng_asc: "التفاعل: من الأقل ↑", orig_asc: "الأصالة: من الأقل ↑", ar_asc: "طبيعية العربي: من الأقل ↑", tier_asc: "التير: 1 ← 5", tier_desc: "التير: 5 ← 1", player_down_desc: "👎 تقييم اللاعبين السلبي ↓", reviewed_desc: "الأحدث مراجعة ↓" },
+    limitSelect: isEn
+      ? { "0": "All results", "100": "First 100", "500": "First 500", "1000": "First 1,000", "2000": "First 2,000" }
+      : { "0": "كل النتائج", "100": "أول 100", "500": "أول 500", "1000": "أول 1000", "2000": "أول 2000" },
+  };
+  for (const [selId, map] of Object.entries(optMaps)) {
+    const sel = $(selId);
+    if (!sel) continue;
+    Array.from(sel.options).forEach((opt) => {
+      if (map[opt.value]) opt.textContent = map[opt.value];
+    });
+  }
 
   renderPresets();
   renderTierPills();
