@@ -82,9 +82,9 @@ html[dir="rtl"] body {
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 40;
   backdrop-filter: blur(16px);
-  background: rgba(12, 11, 16, 0.78);
+  background: rgba(12, 11, 16, 0.86);
   border-bottom: 1px solid var(--border);
 }
 
@@ -163,12 +163,13 @@ html[dir="rtl"] body {
   position: absolute;
   top: calc(100% + 8px);
   inset-inline-end: 0;
-  min-width: 210px;
+  min-width: 224px;
   padding: 6px;
   border-radius: 16px;
-  background: rgba(20, 17, 30, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.7);
+  background: #14111e;
+  backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.85);
   z-index: 45;
   display: flex;
   flex-direction: column;
@@ -943,7 +944,8 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 0 12px var(--tier-glow);
 }
 
-.inline-form { display: flex; gap: 8px; max-width: 380px; }
+.inline-form { display: flex; gap: 8px; max-width: 380px; align-items: stretch; }
+.inline-form > .btn { flex-shrink: 0; white-space: nowrap; }
 
 .tier-mini-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .tier-mini-btn {
@@ -1559,6 +1561,15 @@ input[type="range"]::-moz-range-thumb {
   .brand-text small { display: none; }
   .topbar-actions { gap: 6px; flex-shrink: 0; }
   .pill-btn { padding: 8px 10px; font-size: 0.8rem; min-height: 40px; white-space: nowrap; gap: 5px; }
+  .lang-menu {
+    position: fixed;
+    top: 58px;
+    inset-inline-end: 12px;
+    inset-inline-start: auto;
+    width: min(260px, calc(100vw - 24px));
+    min-width: 0;
+    max-width: calc(100vw - 24px);
+  }
   input[type="text"] { font-size: 16px; }
   .code-input { font-size: 1.3rem !important; }
   .form-row-2 { grid-template-columns: 1fr; }
@@ -1866,4 +1877,14 @@ input[type="range"]::-moz-range-thumb {
   .comp-lobby { padding: 20px 14px; }
   .comp-hero { padding: 22px 14px; }
   .comp-report-actions .btn { width: 100%; min-height: 44px; }
+}
+
+@media (max-width: 440px) {
+  .topbar-inner { gap: 6px; }
+  .brand { gap: 6px; }
+  .brand-orb { width: 24px; height: 24px; }
+  .brand-text strong { font-size: 0.92rem; }
+  .topbar-actions { gap: 5px; }
+  .pill-btn { padding: 7px 9px; font-size: 0.78rem; gap: 4px; }
+  #navFeedbackLabel { display: none; }
 }
