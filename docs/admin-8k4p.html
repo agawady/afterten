@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>AfterTen · Admin Question Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/admin.css?v=13279-admin1" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-orb" aria-hidden="true"></span>
+        <div class="brand-text">
+          <strong id="brandTitle">AfterTen · استوديو الأدمن</strong>
+          <small id="brandSub">لوحة مراجعة الأسئلة (رابط خاص)</small>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="cloudStatusPill" class="status-pill local" title="حالة المزامنة">
+          <span class="dot"></span>
+          <span id="cloudStatusText">💾 جاري الاتصال...</span>
+        </span>
+        <button id="toggleDutchBtn" class="pill-btn" type="button" aria-pressed="false">
+          <span>🇳🇱</span>
+          <span id="toggleDutchLabel">+ هولندي NL/A2</span>
+        </button>
+        <button id="uiLangBtn" class="pill-btn" type="button">
+          <span>🌐</span>
+          <span id="uiLangLabel">EN</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap main-wrap">
+    <!-- Loading Banner -->
+    <div id="loadingBanner" class="glass-panel loading-box">
+      <div class="spinner" aria-hidden="true"></div>
+      <div id="loadingText">جاري تحميل كل الأسئلة اللايف (13,279) والمحذوفة (4,956)...</div>
+    </div>
+
+    <!-- Error Banner -->
+    <div id="errorBanner" class="glass-panel error-box hidden" role="alert"></div>
+
+    <!-- Main App (hidden until loaded) -->
+    <div id="adminApp" class="hidden">
+      <!-- KPI Strip -->
+      <section class="kpi-grid" aria-label="إحصائيات سريعة">
+        <div class="glass-panel kpi-card">
+          <span class="kpi-label" id="kpiMatchLabel">المطابق للفلتر</span>
+          <strong class="kpi-value" id="kpiMatchVal">0</strong>
+          <small class="kpi-sub" id="kpiMatchSub">من 0 سؤال</small>
+        </div>
+        <div class="glass-panel kpi-card">
+          <span class="kpi-label" id="kpiLiveLabel">الأسئلة اللايف</span>
+          <strong class="kpi-value emerald" id="kpiLiveVal">0</strong>
+          <small class="kpi-sub" id="kpiLiveSub">في اللعبة حالياً</small>
+        </div>
+        <div class="glass-panel kpi-card">
+          <span class="kpi-label" id="kpiDeletedLabel">المحذوفة / المرفوضة</span>
+          <strong class="kpi-value rose" id="kpiDeletedVal">0</strong>
+          <small class="kpi-sub" id="kpiDeletedSub">سخيف · مكرر · مرفوض</small>
+        </div>
+        <div class="glass-panel kpi-card">
+          <span class="kpi-label" id="kpiAvgLabel">متوسط السكور</span>
+          <strong class="kpi-value amber" id="kpiAvgVal">—</strong>
+          <small class="kpi-sub" id="kpiAvgSub">للمجموعة المعروضة</small>
+        </div>
+        <div class="glass-panel kpi-card">
+          <span class="kpi-label" id="kpiReviewedLabel">ملاحظاتك المحفوظة</span>
+          <strong class="kpi-value violet" id="kpiReviewedVal">0</strong>
+          <small class="kpi-sub" id="kpiReviewedSub">قرار أو كومنت</small>
+        </div>
+      </section>
+
+      <!-- Agent Export Bar -->
+      <section class="glass-panel export-bar">
+        <div class="export-counts">
+          <span class="count-chip del" id="cntDelete">🗑️ حذف: 0</span>
+          <span class="count-chip edt" id="cntEdit">✏️ تعديل: 0</span>
+          <span class="count-chip rst" id="cntRestore">♻️ استرجاع: 0</span>
+          <span class="count-chip kp" id="cntKeep">✅ تمام: 0</span>
+          <span class="count-chip cmt" id="cntComment">💬 كومنت: 0</span>
+        </div>
+        <div class="export-actions">
+          <button id="copyAgentBtn" class="btn btn-primary" type="button">📋 نسخ ملخص للشات</button>
+          <button id="exportJsonBtn" class="btn btn-secondary" type="button">⬇️ JSON</button>
+          <button id="exportCsvBtn" class="btn btn-secondary" type="button">⬇️ CSV</button>
+          <button id="clearReviewsBtn" class="btn btn-ghost danger-text" type="button">🧹 مسح الملاحظات</button>
+        </div>
+      </section>
+
+      <!-- Quick Presets Strip -->
+      <section class="presets-wrap" aria-label="فلاتر سريعة">
+        <div id="presetsStrip" class="presets-strip"></div>
+      </section>
+
+      <!-- Filter & Sort Panel -->
+      <section class="glass-panel filters-panel">
+        <div class="filters-head">
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">🔎</span>
+            <input id="searchInput" type="search" autocomplete="off" placeholder="ابحث في النص العربي أو الإنجليزي أو الـ ID أو سبب الحذف أو ملاحظتك..." />
+            <button id="clearSearchBtn" class="icon-btn hidden" type="button" aria-label="مسح البحث">✕</button>
+          </div>
+          <div class="filters-head-actions">
+            <button id="toggleFiltersBtn" class="btn btn-secondary btn-sm mobile-only" type="button" aria-expanded="false">
+              🎛️ <span id="toggleFiltersLabel">الفلاتر</span>
+            </button>
+            <button id="resetFiltersBtn" class="btn btn-ghost btn-sm" type="button">↺ <span id="resetFiltersLabel">إعادة ضبط</span></button>
+          </div>
+        </div>
+
+        <div id="filtersBody" class="filters-body">
+          <!-- Tier multi-select row -->
+          <div class="filter-tier-row">
+            <span class="filter-label" id="tierFilterLabel">التير (متعدد):</span>
+            <div id="tierPills" class="tier-pills"></div>
+          </div>
+
+          <div class="filters-grid">
+            <label class="field">
+              <span id="lblStatus">الحالة</span>
+              <select id="statusSelect">
+                <option value="all">الكل (لايف + محذوف)</option>
+                <option value="production">لايف فقط</option>
+                <option value="all_deleted">كل المحذوفة</option>
+                <option value="quarantined_silly">محذوفة (سخيفة / مفلترة)</option>
+                <option value="archived_duplicate">مكررة (أرشيف)</option>
+                <option value="rejected">مرفوضة</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span id="lblCategory">التصنيف</span>
+              <select id="categorySelect"></select>
+            </label>
+
+            <label class="field">
+              <span id="lblMechanic">نوع الإجابة / الميكانيك</span>
+              <select id="mechanicSelect"></select>
+            </label>
+
+            <label class="field">
+              <span id="lblTheme">الموضوع (Theme)</span>
+              <select id="themeSelect"></select>
+            </label>
+
+            <label class="field">
+              <span id="lblMode">شكل الكارت</span>
+              <select id="modeSelect">
+                <option value="all">الكل</option>
+                <option value="standard">عادي (Standard)</option>
+                <option value="dynamic">ديناميكي بالأسماء</option>
+                <option value="choice_predict">توقع واختيارات</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span id="lblScoreMetric">معيار السكور</span>
+              <select id="scoreMetricSelect">
+                <option value="quality">الجودة الكلية</option>
+                <option value="engagement">التفاعل (Engagement)</option>
+                <option value="originality">الأصالة (Originality)</option>
+                <option value="translation">دقة الترجمة</option>
+                <option value="arabic">طبيعية العربي</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span id="lblMinScore">من سكور (≥) <small class="hint-inline">0–10 أو 0–100</small></span>
+              <input id="minScoreInput" type="number" step="0.1" min="0" max="100" inputmode="decimal" placeholder="مثال: 8 أو 85" />
+            </label>
+
+            <label class="field">
+              <span id="lblMaxScore">إلى سكور (≤) <small class="hint-inline">0–10 أو 0–100</small></span>
+              <input id="maxScoreInput" type="number" step="0.1" min="0" max="100" inputmode="decimal" placeholder="مثال: 8.9 أو 89" />
+            </label>
+
+            <label class="field">
+              <span id="lblDeleteReason">سبب الحذف</span>
+              <select id="deleteReasonSelect"></select>
+            </label>
+
+            <label class="field">
+              <span id="lblReviewFilter">حالة مراجعتك</span>
+              <select id="reviewFilterSelect">
+                <option value="all">الكل</option>
+                <option value="any_reviewed">عليها قرار أو كومنت</option>
+                <option value="unreviewed">لم تُراجع بعد</option>
+                <option value="delete">قرار: حذف 🗑️</option>
+                <option value="edit">قرار: تعديل ✏️</option>
+                <option value="restore">قرار: استرجاع ♻️</option>
+                <option value="keep">قرار: تمام ✅</option>
+                <option value="has_comment">عليها كومنت فقط 💬</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span id="lblSort">الترتيب</span>
+              <select id="sortSelect">
+                <option value="quality_asc">الجودة: من الأسوأ للأفضل ↑</option>
+                <option value="quality_desc">الجودة: من الأفضل للأسوأ ↓</option>
+                <option value="eng_asc">التفاعل: من الأقل ↑</option>
+                <option value="orig_asc">الأصالة: من الأقل ↑</option>
+                <option value="ar_asc">طبيعية العربي: من الأقل ↑</option>
+                <option value="tier_asc">التير: 1 ← 5</option>
+                <option value="tier_desc">التير: 5 ← 1</option>
+                <option value="player_down_desc">👎 تقييم اللاعبين السلبي ↓</option>
+                <option value="reviewed_desc">الأحدث مراجعة ↓</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span id="lblLimit">حد العرض (أسوأ/أعلى N)</span>
+              <select id="limitSelect">
+                <option value="0">كل النتائج</option>
+                <option value="100">أول 100</option>
+                <option value="500">أول 500</option>
+                <option value="1000">أول 1000</option>
+                <option value="2000">أول 2000</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span id="lblPageSize">عدد الصفوف بالصفحة</span>
+              <select id="pageSizeSelect">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Top Pagination Bar -->
+      <div class="pagination-bar" id="topPager">
+        <div class="pager-info">
+          <span id="topPagerInfo">—</span>
+          <span id="activeFilterSummary" class="active-summary hidden"></span>
+        </div>
+        <div class="pager-controls">
+          <button class="btn btn-secondary btn-sm" type="button" data-page-nav="prev" id="topPrevBtn">→ السابق</button>
+          <label class="page-jump">
+            <span id="lblPageTop">صفحة</span>
+            <input type="number" min="1" value="1" class="page-input" id="topPageInput" inputmode="numeric" />
+            <span id="topPageTotal">/ 1</span>
+          </label>
+          <button class="btn btn-secondary btn-sm" type="button" data-page-nav="next" id="topNextBtn">التالي ←</button>
+        </div>
+      </div>
+
+      <!-- Data Table -->
+      <section class="glass-panel table-shell">
+        <table id="questionsTable" class="admin-table">
+          <thead>
+            <tr>
+              <th class="col-idx">#</th>
+              <th class="col-question" id="thQuestion">السؤال</th>
+              <th class="col-meta sortable" data-sort-col="tier" id="thMeta">التصنيف والتير <span class="sort-ind"></span></th>
+              <th class="col-score sortable" data-sort-col="quality" id="thScore">السكور <span class="sort-ind"></span></th>
+              <th class="col-fb sortable" data-sort-col="player_down" id="thFb">تقييم اللاعبين <span class="sort-ind"></span></th>
+              <th class="col-action" id="thAction">قرارك</th>
+              <th class="col-comment" id="thComment">ملاحظتك / كومنت</th>
+            </tr>
+          </thead>
+          <tbody id="questionsTbody"></tbody>
+        </table>
+
+        <div id="emptyState" class="empty-state hidden">
+          <div class="empty-emoji">🔍</div>
+          <h3 id="emptyTitle">مفيش أسئلة مطابقة للفلتر الحالي</h3>
+          <p id="emptySub" class="muted">جرّب توسّع نطاق السكور أو تمسح البحث أو تضغط إعادة ضبط الفلاتر.</p>
+          <button id="emptyResetBtn" class="btn btn-primary mt-sm" type="button">↺ إعادة ضبط الفلاتر</button>
+        </div>
+      </section>
+
+      <!-- Bottom Pagination Bar -->
+      <div class="pagination-bar" id="bottomPager">
+        <div class="pager-info">
+          <span id="bottomPagerInfo">—</span>
+        </div>
+        <div class="pager-controls">
+          <button class="btn btn-secondary btn-sm" type="button" data-page-nav="prev" id="bottomPrevBtn">→ السابق</button>
+          <label class="page-jump">
+            <span id="lblPageBottom">صفحة</span>
+            <input type="number" min="1" value="1" class="page-input" id="bottomPageInput" inputmode="numeric" />
+            <span id="bottomPageTotal">/ 1</span>
+          </label>
+          <button class="btn btn-secondary btn-sm" type="button" data-page-nav="next" id="bottomNextBtn">التالي ←</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/admin.js?v=13279-admin1"></script>
+</body>
+</html>

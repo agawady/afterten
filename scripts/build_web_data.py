@@ -172,6 +172,13 @@ def build() -> None:
     print(f"Wrote {len(compact_rows):,} questions -> {q_out} ({q_out.stat().st_size:,} bytes)")
     print(f"Wrote {len(tax_by_slug)} taxonomy entries -> {t_out} ({t_out.stat().st_size:,} bytes)")
 
+    try:
+        import build_admin_data  # type: ignore
+
+        build_admin_data.build()
+    except Exception as exc:
+        print(f"Skipped admin data pack rebuild: {exc}")
+
 
 if __name__ == "__main__":
     build()
