@@ -4,10 +4,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+try:
+    from zoneinfo import ZoneInfo
+
+    AMS_TZ = ZoneInfo("Europe/Amsterdam")
+except Exception:
+    AMS_TZ = timezone(timedelta(hours=1))
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
@@ -233,9 +241,9 @@ def build_blueprint(
     target_new: int,
     run_id: str,
 ) -> tuple[list[dict[str, object]], int]:
-    # Scale 12 batches to produce ~1.55x raw candidates so ~35% ruthless dedupe/critique yields ~target_new
-    raw_total = max(60, int(round(target_new * 1.55)))
-    n_batches = 12
+    # Scale batch count dynamically (2 batches for mini test ~20 new, 12 batches for full ~300 new)
+    raw_total = max(20, int(round(target_new * 1.55)))
+    n_batches = max(2, min(12, math.ceil(raw_total / 38)))
     base_per_batch = max(10, raw_total // n_batches)
 
     # Sort underrepresented tiers/cats/themes first (favor diversity)
@@ -253,15 +261,20 @@ def build_blueprint(
         "tier_2_casual_candid", tiers_sorted[2],
     ]
 
-    # Card mode mix across 12 batches: 8 standard (~67%), 2 dynamic (~17%), 2 choice_predict (~17%)
-    batch_modes = [
-        ("standard", "none"), ("standard", "none"),
-        ("choice_predict", "predict1"), ("dynamic", "predict1"),
-        ("standard", "none"), ("standard", "none"),
-        ("standard", "none"), ("choice_predict", "predict1"),
-        ("dynamic", "multi"), ("standard", "none"),
-        ("standard", "none"), ("standard", "none"),
-    ]
+    # Card mode mix across batches: ~67% standard, ~17% dynamic, ~17% choice_predict
+    # For mini 2-batch test: 1 standard + 1 choice_predict
+    batch_modes = (
+        [("standard", "none"), ("choice_predict", "predict1")]
+        if n_batches == 2
+        else [
+            ("standard", "none"), ("standard", "none"),
+            ("choice_predict", "predict1"), ("dynamic", "predict1"),
+            ("standard", "none"), ("standard", "none"),
+            ("standard", "none"), ("choice_predict", "predict1"),
+            ("dynamic", "multi"), ("standard", "none"),
+            ("standard", "none"), ("standard", "none"),
+        ]
+    )
 
     seed_offset = int(run_id[-4:]) if run_id[-4:].isdigit() else 0
     batches: list[dict[str, object]] = []
@@ -400,6 +413,7 @@ def main() -> None:
     args = parser.parse_args()
 
     run_id = args.run_id.strip() or datetime.now(timezone.utc).strftime("%Y%m%d_%H%M")
+    report_date = datetime.now(AMS_TZ).strftime("%Y-%m-%d")
     db = Database(DEFAULT_DB_PATH)
 
     with db.connect() as conn:
@@ -426,6 +440,7 @@ def main() -> None:
 
     plan = {
         "run_id": run_id,
+        "report_date": report_date,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "live_total_before": live_total,
         "avg_quality_before": avg_q,
@@ -454,6 +469,7 @@ def main() -> None:
 
     summary = {
         "run_id": run_id,
+        "report_date": report_date,
         "dry_run": args.dry_run,
         "live_total_before": live_total,
         "avg_quality_before": avg_q,

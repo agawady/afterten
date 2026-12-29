@@ -258,8 +258,16 @@ def validate_4lang(c: dict) -> str | None:
                 if LAZY_OPT_RE.match(opt) or has_any_ph(opt):
                     return f"bad_choice_opt_{ok}"
 
-    # Existing core validator (expects EN/AR fields + structural invariants)
-    val_errs = validate_record_for_production(c)
+    # Existing core validator (skip the 5 editorial score thresholds — those are assigned in wf_auto_cycle_critique.py
+    # and enforced strictly at >= 92/100 inside auto_cycle_apply.py!)
+    _SCORE_PREFIXES = (
+        "quality_below_",
+        "playtest_below_",
+        "originality_below_",
+        "translation_below_",
+        "arabic_naturalness_below_",
+    )
+    val_errs = [e for e in validate_record_for_production(c) if not e.startswith(_SCORE_PREFIXES)]
     if val_errs:
         return f"core_val:{val_errs[0]}"
 

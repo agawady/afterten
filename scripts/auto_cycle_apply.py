@@ -9,8 +9,15 @@ import sqlite3
 import sys
 import uuid
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+try:
+    from zoneinfo import ZoneInfo
+
+    AMS_TZ = ZoneInfo("Europe/Amsterdam")
+except Exception:
+    AMS_TZ = timezone(timedelta(hours=1))
 
 import numpy as np
 
@@ -474,8 +481,11 @@ def main() -> None:
     # Append ledger & write run Markdown report
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    report_date = str(plan.get("report_date") or datetime.now(AMS_TZ).strftime("%Y-%m-%d"))
+    drive_doc_title = f"AfterTen Report {report_date}"
     ledger_rec = {
         "run_id": run_id,
+        "report_date": report_date,
         "timestamp": now,
         "search_locales": plan.get("search_locales", []),
         "audited_ids": list(target_map.keys()),
@@ -531,7 +541,94 @@ def main() -> None:
     report_path = REPORTS_DIR / f"{run_id}.md"
     report_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
-    print(json.dumps({**ledger_rec, "crit_counts": dict(crit_counts), "new_drops": dict(new_drops), "polish_drops": dict(polish_drops), "report_path": str(report_path)}, ensure_ascii=False, indent=2))
+    # Build/refresh cumulative daily report for Google Drive root (`AfterTen Report YYYY-MM-DD`)
+    today_records: list[dict] = []
+    if LEDGER_PATH.exists():
+        for line in LEDGER_PATH.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except Exception:
+                continue
+            rec_date = str(rec.get("report_date") or "")
+            if not rec_date and rec.get("timestamp"):
+                rec_date = str(rec["timestamp"])[:10]
+            if rec_date == report_date:
+                today_records.append(rec)
+
+    today_records.sort(key=lambda r: str(r.get("timestamp") or ""), reverse=True)
+    day_added = sum(int(r.get("added") or 0) for r in today_records)
+    day_improved = sum(int(r.get("improved") or 0) for r in today_records)
+    day_quar = sum(int(r.get("quarantined") or 0) for r in today_records)
+
+    daily_lines = [
+        f"# AfterTen Daily Report — {report_date}",
+        "",
+        f"تقرير التحديثات التلقائية لموقع **AfterTen** ليوم **{report_date}** (آخر تحديث: `{now}`).",
+        "",
+        "- **الموقع الحي (Live App):** https://afterten.web.app/",
+        "- **لوحة الأدمن الخاصة (Admin Studio):** https://afterten.web.app/admin-8k4p.html",
+        "",
+        "## ملخص اليوم (Daily Summary)",
+        "",
+        "| المؤشر / Metric | القيمة / Value |",
+        "| :--- | :--- |",
+        f"| عدد الدورات المنفّذة اليوم (Runs Today) | **{len(today_records)}** |",
+        f"| أسئلة جديدة مضافة اليوم (New 4-Lang Cards) | **+{day_added}** |",
+        f"| أسئلة محسّنة اليوم (Polished Live Cards) | **{day_improved}** |",
+        f"| أسئلة منقولة للمحذوفات اليوم (Quarantined) | **{day_quar}** |",
+        f"| إجمالي الأسئلة اللايف الآن (Live Total) | **{after_total:,}** |",
+        f"| متوسط الجودة الحالي (Mean Quality Score) | **{after_avg} / 100** |",
+        f"| أحدث إصدار ويب (Web Version) | `?v={app_tag}` |",
+        "",
+        "---",
+        "",
+        "## تفاصيل الدورات (Run Details — Newest First)",
+        "",
+    ]
+    for rec in today_records:
+        rid = str(rec.get("run_id") or "")
+        run_md = REPORTS_DIR / f"{rid}.md"
+        if run_md.exists():
+            # Embed per-run report with downgraded headings so the Doc stays nicely structured
+            body = run_md.read_text(encoding="utf-8").strip()
+            demoted = []
+            for bl in body.splitlines():
+                if bl.startswith("# "):
+                    demoted.append("### " + bl[2:])
+                elif bl.startswith("## "):
+                    demoted.append("#### " + bl[3:])
+                else:
+                    demoted.append(bl)
+            daily_lines.extend(demoted)
+            daily_lines.extend(["", "---", ""])
+        else:
+            daily_lines.append(f"### Run `{rid}` (`{rec.get('timestamp', '')}`)")
+            daily_lines.append(
+                f"- Added: `+{rec.get('added', 0)}` | Improved: `{rec.get('improved', 0)}` | Quarantined: `{rec.get('quarantined', 0)}` | Live total: `{rec.get('after_total', '')}` | Mean Q: `{rec.get('after_avg_q', '')}`"
+            )
+            daily_lines.extend(["", "---", ""])
+
+    daily_report_path = REPORTS_DIR / f"AfterTen_Report_{report_date}.md"
+    daily_report_path.write_text("\n".join(daily_lines).strip() + "\n", encoding="utf-8")
+
+    print(
+        json.dumps(
+            {
+                **ledger_rec,
+                "drive_doc_title": drive_doc_title,
+                "daily_report_path": str(daily_report_path),
+                "crit_counts": dict(crit_counts),
+                "new_drops": dict(new_drops),
+                "polish_drops": dict(polish_drops),
+                "report_path": str(report_path),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
