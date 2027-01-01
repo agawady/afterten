@@ -5,45 +5,45 @@
 
 ---
 
-## 1. Current Verified Live State (as of Dec 25, 2026)
+## 1. Current Verified Live State (as of Jan 1, 2027)
 
 | Metric | Value |
 | :--- | :--- |
-| **Live Production Questions** | **`13,279`** (single-row multi-mode! **4 languages: EN + Light Modern AR + Natural Dutch `nl` + CEFR A2 Dutch `nl_a2`**, 100% parity!) |
-| **Global Mean Quality Score** | **`89.85 / 100`** (Competition Pack Pro double-check: **`95.00`** quality / **`94.74`** balance / **`96.09`** Arabic; Dutch 160-card NT2 spot-audit: **`86.28`** naturalness / **`87.30`** fidelity / **`83.12`** A2 clarity, `118` polishes applied) |
-| **Interactive Dynamic Cards** | **`3,273`** (`predict1` 2+: **`1,989`**, `vs2` 3+: **`610`**, `spotlight2` 3+: **`322`**, `rank3` 4+: **`352`**) |
-| **Unified `choice_predict` Cards** | **`2,142`** (**ALL triple-mode** — zero duplicate rows! Includes `+574` Competition Wave cards across `have_ever`, `taste_habits`, `social_truths`, `life_priorities`) |
-| **Quarantined Silly/Off-Vibe Cards** | **`2,000`** isolated safely in local `data/quarantined_silly_questions.sqlite` (NOT live) |
-| **Unique Root Domains** | **`268`** |
-| **Web Bundles (`docs/data/`)** | `questions.min.json` `12,054,610` B (EN+AR) + lazy `lang_nl.min.json` `5,093,328` B + lazy `lang_nl_a2.min.json` `4,604,641` B (`?v=13279-nl1`, `Cache-Control: no-cache`) |
-| **Invariants** | `json_leaks = 0`, `none_leaks = 0`, `esc_quote_leaks = 0`, `broken_placeholders = 0`, `broken_choice_cards = 0`, `cliche_leaks = 0`, `arabic_antipattern_leaks = 0`, `nl/nl_a2_missing = 0` |
-| **Latest Git Milestone** | **4-Language Release (`EN`, `AR`, `NL`, `NL A2`)**: `13,279` × 2 Dutch translations (`model="pro"`), lazy-loaded packs, 4-language dropdown selector (`v13279-nl1`) on `agawady/afterten` (`main`) |
+| **Live Production Questions** | **`11,588`** (single-row multi-mode! **4 languages: EN + Light Modern AR + Natural Dutch `nl` + CEFR A2 Dutch `nl_a2`**, 100% parity!) |
+| **Global Mean Quality Score** | **`90.60 / 100`** (Post-Human-Voice Overhaul calibrated on Neon XHigh + 250 real player votes) |
+| **Average Arabic Length** | **`11.34` words global** (`10.88` words in Tier 5! Down from `14.79` global / `16.65` T5; only `1` non-upvoted card `>= 19` words across entire DB!) |
+| **Interactive Dynamic Cards** | **`3,196`** (`predict1` 2+: **`1,959`**, `vs2` 3+: **`589`**, `spotlight2` 3+: **`293`**, `rank3` 4+: **`355`**) |
+| **Unified `choice_predict` Cards** | **`2,043`** (**ALL triple-mode** — zero duplicate rows!) |
+| **Quarantined / Archived Cards** | **`7,974`** preserved cleanly (`3,087` `quarantined_silly` mirrored in `data/quarantined_silly_questions.sqlite`, `2,942` `archived_duplicate`, `1,945` `rejected`) — all inspectable in Admin Studio! |
+| **Unique Root Domains / Clusters** | **`255`** domains / **`11,565`** semantic clusters |
+| **Web Bundles (`docs/data/`)** | `questions.min.json` `9,993,939` B (EN+AR) + lazy `lang_nl.min.json` `4,195,899` B + lazy `lang_nl_a2.min.json` `3,843,451` B + `admin_prod_meta.min.json` `1,033,535` B + `admin_deleted.min.json` `6,797,685` B (`?v=11588-clean1` / `?v=11588-adminclean1`, `Cache-Control: no-cache`) |
+| **Invariants** | `json_leaks = 0`, `broken_placeholders = 0`, `nl/nl_a2_missing = 0`, `PASS 1–8` randomization & hydration tests 100% PASS |
+| **Latest Git Milestone** | **Full Human-Voice, Clarity & Anti-Repetition Overhaul (`?v=11588-clean1`)**: Forensically guided by `250` real votes; Neon XHigh tightened **`6,209`** bloated cards across all 4 languages (`0` drops), quarantined **`1,086`** AI-slop/downvoted cards, archived **`1,931`** semantic duplicates (`622` LLM-judged + `1,309` post-rewrite `>= 0.80`), hardened 8h scheduler (`<= 15` AR words, `0.74` dedupe), and rebalanced `deckEngine.js` & `competitionEngine.js` to favor crisp human cards (`<= 15` AR words). |
 
 ### Live Breakdown by Boundary Tier
 | Tier | Slug | Count |
 | :--- | :--- | ---: |
-| **T1 · Safe for Anyone** | `tier_1_universal_safe` | **`1,697`** |
-| **T2 · Casual & Candid** | `tier_2_casual_candid` | **`3,979`** |
-| **T3 · Bold & Personal** | `tier_3_bold_personal` | **`3,398`** |
-| **T4 · Spicy & Deep** | `tier_4_spicy_deep` | **`1,777`** |
-| **T5 · No Limits (18+)** | `tier_5_no_limits` | **`1,854`** *(diverse: adult + dark wit, moral dilemmas, money/power, ego, taboos, mortality)* |
+| **T1 · Safe for Anyone** | `tier_1_universal_safe` | **`1,703`** |
+| **T2 · Casual & Candid** | `tier_2_casual_candid` | **`3,611`** |
+| **T3 · Bold & Personal** | `tier_3_bold_personal` | **`3,026`** |
+| **T4 · Spicy & Deep** | `tier_4_spicy_deep` | **`1,808`** |
+| **T5 · No Limits (18+)** | `tier_5_no_limits` | **`1,440`** *(avg `10.88` AR words; `477` spicy adult = `33.1%`, `963` non-sexual unfiltered = `66.9%`)* |
 
 ### Live Breakdown by Primary Category
-- `familiarity`: **`2,843`**
-- `deep_bond`: **`2,210`**
-- `playful_debate`: **`2,171`**
-- `spicy_unfiltered`: **`1,861`**
-- `group_dynamic`: **`1,487`**
-- `intellectual`: **`1,397`**
-- `icebreaker`: **`736`**
+- `familiarity`: **`2,597`**
+- `playful_debate`: **`2,032`**
+- `deep_bond`: **`2,015`**
+- `spicy_unfiltered`: **`1,593`**
+- `group_dynamic`: **`1,468`**
+- `intellectual`: **`1,206`**
+- `icebreaker`: **`677`**
 
 ### Live Breakdown by Theme Flavor (`is_theme_sprinkle`)
-- `universal`: `9,344`
-- `work_ambition`: `461` | `money_lifestyle`: `432` | `psychology`: `429` | `tech_ai`: `269` | `travel`: `268` | `food`: `256` | `movies_tv`: `254` | `books_ideas`: `245` | `pop_culture`: `239` | `music`: `195` | `gaming`: `190` | `sports`: `181` *(all 12 themes now `>= 181`!)*
+- `universal`: `8,163`
+- `money_lifestyle`: `449` | `work_ambition`: `428` | `psychology`: `410` | `travel`: `303` | `food`: `285` | `movies_tv`: `285` | `tech_ai`: `260` | `pop_culture`: `248` | `books_ideas`: `246` | `music`: `220` | `sports`: `181` | `gaming`: `158`
 
-### Live Create-Room Preset Match Counts (Verified in Browser)
-- Default `Chill Hangout` (`T1+T2+T3`, `Everyone Answers`): **`7,002 questions ready`**
-- Custom `T4+T5`: **`2,350 questions ready`**
+### Live Admin & Unlisted Surfaces
+- **Unlisted Admin Review Studio:** `https://afterten.web.app/admin-8k4p.html` (`noindex, nofollow`, `docs/robots.txt`, 0 links from `index.html`, live + deleted tabs, Firestore `admin_reviews` + player feedback badges).
 
 ---
 
@@ -71,7 +71,7 @@
 2. **Quality First — Always `model="pro"`:**
    - The user explicitly forbids sacrificing quality for speed or cost. For creative question generation, editing, anti-silly audits, and Arabic polishing, **ALWAYS use `model="pro"`** inside `run_workflow` — **NEVER silently downgrade to `flash` or `flash_lite`**.
    - If `model="pro"` hits persistent quota errors, stop and tell the user before switching models.
-3. **Zero Regression on Purged Silly Cards:** Follow all **7 Anti-Silly Rules** and **Light Modern Arabic Rules** in [QUESTION_GENERATION_AND_QUALITY_GUIDE.md](QUESTION_GENERATION_AND_QUALITY_GUIDE.md). Always run **dual-corpus ONNX dedupe** against BOTH live `production` AND `quarantined_silly` cards (`cosine < 0.78`).
+3. **Zero Regression on Purged Silly Cards & Hard Human-Voice Brevity Rules:** Follow all **7 Anti-Silly Rules**, **Hard Brevity & Anti-Essay Rules (`5–15` AR words, `5–19` EN words, ZERO `حين... كم من... وكم منه` / `؛` / `— ... —` / colon-metaphor essays)**, and **Light Modern Arabic Rules** in [QUESTION_GENERATION_AND_QUALITY_GUIDE.md](QUESTION_GENERATION_AND_QUALITY_GUIDE.md). Always run **dual-corpus ONNX dedupe** against BOTH live `production` AND `quarantined_silly` cards (**`cosine < 0.74`**!).
 4. **Tier 5 Is NOT Just Sex:** Keep expanding/balancing Tier 5 with non-sexual unfiltered pillars (dark humor, ruthless moral dilemmas, money/power, ego checks, social taboos, betrayal/grudges, mortality, family baggage, friendship truths, chaotic hypotheticals).
 5. **Default Play Style:** `Everyone Answers` is default. Classic `point_at_someone` prompts are hidden in small groups unless `group_dynamic` is chosen OR `playerNamesMode` is active (`predict1` at `2+` players, `vs2`/`spotlight2` at `3+`, `rank3` at `4+`).
 6. **Data Safety:**
@@ -122,6 +122,8 @@
 14. **Full-Corpus 12,705-Card Natural Arabic & Anti-Overdetail Polish Sweep (`8,551` rewritten in-place!):** Audited ALL `12,705` live cards across `128` chunks (`11` waves × `12` `model="pro"` Editors). Applied **`8,551` validated rewrites** (`7,379` `stiff_arabic`, `971` `both`, `201` `over_detailed`; `6,486` `text_ar`, `3,900` `follow_up_ar`, `2,603` `twist_variant_ar`, `1,360` `dynamic_text_ar`, `1,218` `text_en`, `588` `choice_prompt_ar`, `416` `dynamic_text_en`, `136` `choice_prompt_en`, `33` `choice_options_en/ar`). Avg length dropped EN `16.75 → 16.18` / AR `15.12 → 14.28`. `0` cards flagged unsalvageable (`quarantined_overdetailed=0`, side-DB pipeline ready in `scripts/apply_polish_sweep.py`). Re-embedded `1,218` changed `text_en` vectors + rebuilt FTS/clusters!
 15. **Competition Mode (`🏆 Who Knows Who Best?`) + `+574` New Triple-Mode Quiz Cards (`13,279` live!):** Generated `900` raw (`30` `Pro` batches across `have_ever`, `taste_habits`, `social_truths`, `life_priorities`) → dual-corpus ONNX dedupe (`660`) → `19` `Pro` Critics (`APPROVE=4, POLISH=591, REJECT=65`) → second-pass dedupe (`+574`, **`95.00/100` quality / `94.74` balance / `96.09` Arabic**; `choice_predict`: `1,568 → 2,142`; total live: **`13,279`**, `avg_q = 89.85`). Built opt-in 3+ player Competition Mode (`competitionEngine.js`, Lobby, fair round-robin targeting, live `🏆 Scores` drawer, End-of-Round Familiarity Report w/ Champion, Leaderboard, Most/Least Familiar Pair, Open Book, Mystery Box, Pairwise Matrix, WhatsApp summary share, Replay Round, Switch to Hangout).
 16. **4-Language Support (`EN` + `AR` + `Nederlands` + `Nederlands A2`) (`13,279 / 13,279` = `100.0%`):** Translated ALL `13,279` live cards into BOTH natural spoken Dutch (`nl`) AND clear CEFR A2 Dutch (`nl_a2`) via `266` parallel `model="pro"` batches + `7`-card repair pass (`0` missing, `0` placeholder leaks). Stratified `160`-card Native Dutch Director & NT2 A2 Examiner spot-audit (`nl_naturalness = 86.28`, `fidelity = 87.30`, `nl_a2_clarity = 83.12`; `118` targeted polishes applied). Migrated 12 Dutch columns in SQLite (`data/engine_backup_pre_dutch.sqlite` saved), built lazy-loaded `docs/data/lang_nl.min.json` (`5.09 MB`) & `docs/data/lang_nl_a2.min.json` (`4.60 MB`), Dutch vibe tags in `taxonomy.json`, full 4-language UI & `I18N.nl` / `I18N.nl_a2`, and sleek topbar 4-language dropdown selector (`v13279-nl1`).
+17. **Unlisted Admin Review Studio (`docs/admin-8k4p.html`) & 8-Hour Autonomous Curator (`afterten-8h-curator`):** Built unlisted Admin Question Studio (`noindex`, `docs/robots.txt`, live + deleted/archived/rejected tabs, 0–10/0–100 score filters, Firestore `admin_reviews` + live player feedback badges) and 8-hour scheduled curation automation generating fresh 4-language cards, polishing weak cards, deploying, pushing, and updating daily Drive reports (`AfterTen Report YYYY-MM-DD`).
+18. **Full Human-Voice, Brevity & Anti-Repetition Overhaul (`14,605 → 11,588`, `?v=11588-clean1`):** Forensic audit of `250` real votes (`65` UP, `172` DOWN, `13` SKIP) proved length drove upvote rate (`<= 10` AR words = `84.6%` UP vs `19–22` = `80.2%` DOWN and `23+` = `100%` DOWN) and `deckEngine.js` `(quality_score - 80) * 1.1` gave bloated AI-essay waves `2.8×` weight over crisp legacy cards. Executed full Neon XHigh (`model="inherit"`) overhaul: (0) Hardened all 6 8h-scheduler scripts (`5–15` AR / `5–19` EN words, `AI_SLOP_AR_RE` regex ban, `0.74` ONNX dedupe); (1) Triaged all `171` unique pure-downvoted cards (`140` quarantined, `31` sharpened) and protected/boosted `64` upvoted gold anchors to `>= 94`; (2) Audited `1,423` tight semantic duplicate clusters (`622` LLM-confirmed duplicates archived); (3) Audited `100%` of remaining Tier 5 (`1,879` cards) + `5,433` bloated T1–T4 cards (`6,209` sharpened across all 4 languages with `0` drops, `1,086` total quarantined + mirrored to side SQLite DB); (4) Re-embedded all `6,209` rewritten cards + ran post-rewrite hard dedupe (`>= 0.80`, catching `1,309` newly-exposed twins = **`1,931` total duplicates archived**); (5) Rebalanced `deckEngine.js` & `competitionEngine.js` (`qualityFit * 0.55` + `brevityFit` bonus for `<= 15` AR words / penalty for `19+`). Global avg length plunged `14.79 → 11.34` AR words; Tier 5 plunged `16.65 → 10.88` AR words (`1,440` crisp T5 survivors)!
 
 ---
 

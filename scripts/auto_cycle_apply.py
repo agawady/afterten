@@ -41,7 +41,7 @@ AUTO_ROOT = PROJECT_ROOT / "data" / "auto_cycles"
 SIDE_DB_PATH = PROJECT_ROOT / "data" / "quarantined_silly_questions.sqlite"
 LEDGER_PATH = LOGS_DIR / "scheduler_ledger.jsonl"
 REPORTS_DIR = LOGS_DIR / "scheduler_runs"
-COSINE_THRESHOLD = 0.78
+COSINE_THRESHOLD = 0.74
 MAX_ROLLING_BACKUPS = 3
 
 
@@ -351,7 +351,7 @@ def main() -> None:
             if qid in target_map:
                 s2_decisions[qid] = d
 
-    quar_cap = max(18, int(len(polish_targets) * 0.15))
+    quar_cap = max(25, int(len(polish_targets) * 0.25))
     improved_ids: list[str] = []
     reembed_ids: list[str] = []
     reembed_texts: list[str] = []

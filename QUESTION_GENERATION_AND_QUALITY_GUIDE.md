@@ -28,9 +28,9 @@ Reference production scripts in `scripts/` (most recent gold-standard set):
     • Template opening stem cap
        │
        ▼
-[4] Dual-Corpus ONNX Semantic Deduplication (BAAI/bge-small-en-v1.5, cosine < 0.78)
-    • Against ALL live `status='production'` cards (10,119+)
-    • Against ALL `status='quarantined_silly'` cards (2,000+)  <-- prevents recycling junk!
+[4] Dual-Corpus ONNX Semantic Deduplication (BAAI/bge-small-en-v1.5, cosine < 0.74)
+    • Against ALL live `status='production'` cards (11,588+)
+    • Against ALL `status='quarantined_silly'` cards (3,087+)  <-- prevents recycling junk!
     • Against accepted cards inside the same batch (intra-batch)
        │
        ▼
@@ -52,10 +52,11 @@ Single source of truth for enums: [`src/question_engine/config.py`](src/question
 Single source of truth for schema: [`src/question_engine/db.py`](src/question_engine/db.py).
 
 ### Key Columns in `questions`
-- **Bilingual Content (100% parity required):**
-  - `text_en` (MUST end with `?`, concise 10–26 words) & `text_ar`
-  - `follow_up_en` & `follow_up_ar` (MUST push deeper or flip the lens — never rephrase the main card!)
-  - `twist_variant_en` & `twist_variant_ar` (playable game-night modifier)
+- **4-Language Content (100% parity required):**
+  - `text_en` (MUST end with `?`, **hard gate: 5–19 crisp spoken words**, sweet spot 7–15) & `text_ar` (**hard gate: 5–15 spoken Arabic words**, sweet spot 7–13)
+  - `text_nl` (natural spoken 10 PM Dutch, `je/jij`) & `text_nl_a2` (clear CEFR A2 Dutch)
+  - `follow_up_*` (MUST push deeper or flip the lens — never rephrase the main card!)
+  - `twist_variant_*` (playable game-night modifier)
 - **Unified Multi-Mode Player-Name & Secret-Vote Extension (single row, zero duplicates!):**
   - `dynamic_mode`: `""` | `"predict1"` | `"vs2"` | `"spotlight2"` | `"rank3"`
   - `dynamic_text_en` & `dynamic_text_ar` (see Section 7)
@@ -137,7 +138,10 @@ Arabic MUST sound like **real educated friends talking aloud across Cairo, Riyad
     ✅ `...إلى زيارة رسمية تشعر فيها بالغربة؟`
   - ❌ `...وتركت زاوية عنيدة في عقلك ما زالت تنتظر جزءاً ثانياً؟` (*"waiting for a sequel"*)
     ✅ `أي قصة انتهت فجأة دون وداع واضح، فبقي جزء منك حتى الآن ينتظر أن تعود وتكتمل؟`
-- **Gender-Neutral & Inclusive:** Keep both EN and AR gender-neutral (no `your wife/husband`, no `كيف ستشعرين`, no `هل سبق لكِ`).
+- **Hard Brevity & Anti-AI-Essay Gate (Proven by 250 Real Votes: `<= 10w` = `84.6%` UP vs `19–22w` = `80.2%` DOWN, `23+w` = `100%` DOWN):**
+  - **Word Limits (enforced programmatically in `auto_cycle_dedupe.py` & `auto_cycle_apply.py`):** `text_ar` MUST be **5–15 words** (sweet spot 7–13); `text_en` MUST be **5–19 words**.
+  - **Banned AI-Essay Structures (`AI_SLOP_AR_RE`):** NEVER open with sociology-essay framing (`حين ... كم من ... وكم منه`, `عندما ...`, `في عالم ...`, `بعد الثلاثين، ...`, `على مائدة ...`, `المشجعون ...`, `يتعاطف الناس ...`), NEVER use semicolons `؛`, parenthetical em-dash lists `— ... —`, colon-metaphor preambles (`...: أي ...؟`), or `>= 2` commas in a single question. One crisp breath!
+- **Gender-Neutral & Inclusive:** Keep EN, AR, NL, and NL A2 gender-neutral (no `your wife/husband`, no `كيف ستشعرين`, no `هل سبق لكِ`).
 - **Zero Untranslated English Leakage:** Avoid 3+ Latin words inside Arabic fields; zero escaped `\"` or literal `"none"` / `"لا يوجد"`.
 
 ---

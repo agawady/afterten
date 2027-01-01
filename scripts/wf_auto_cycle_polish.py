@@ -154,9 +154,9 @@ def build_stage1_prompt(cards: list[dict], chunk_no: int, total_chunks: int) -> 
     return f"""You are a Senior Multilingual Editor upgrading AfterTen's **lowest-scoring / weakest-Arabic live questions** (chunk {chunk_no}/{total_chunks}) across ALL 4 languages (`en`, `ar`, `nl`, `nl_a2`).
 
 For EACH card choose ONE action:
-1. **`IMPROVE`** (preferred whenever the core spark is good!): Rewrite stiff Arabic into effortless spoken Light Modern Standard Arabic (`الفصحى الخفيفة العصرية` — zero calques, zero archaic words, gender-neutral), trim over-detailed English (`10–26` words ending with `?`), fix any English calques or `de`/`het` slips in `nl`, simplify B1/B2 words in `nl_a2` to true CEFR A2 without losing soul, and preserve ALL `{{p1}}`/`{{p2}}`/`{{p3}}` placeholders exactly! Provide honest updated integer scores (e.g. `quality_score` 87–95).
-2. **`KEEP`**: Only if all 4 languages are already warm, crisp, natural, and genuinely fun.
-3. **`FLAG_QUARANTINE`** (use sparingly — ONLY when truly unsalvageable / مفيش منها رجا!): e.g. broken nonsense, cringe forced-weird WikiHow filler, hyper-niche US/Reddit trivia, boring HR filler, or gross/creepy premise with zero real hangout spark.
+1. **`IMPROVE`** (whenever the core human spark is genuinely good!): Ruthlessly shorten & clarify into **ONE direct spoken question (`7–14` words AR, `7–16` words EN)** — eliminate sociology lectures, `حين...` essay openers, forced metaphors, literal English idioms, and stiff phrasing! Update `text_nl` (natural spoken Dutch) and `text_nl_a2` (true CEFR A2) to match, and preserve ALL `{{p1}}`/`{{p2}}`/`{{p3}}` placeholders exactly. Assign calibrated human-taste scores (`88–96`).
+2. **`KEEP`**: Only if all 4 languages are ALREADY crisp (`<= 14` AR words), crystal clear, unmistakably human, and fun.
+3. **`FLAG_QUARANTINE`**: Flag ANY card that is genuinely un-human AI-slop, convoluted/meaningless, preachy lecture with zero hangout fun, forced-weird WikiHow filler, hyper-niche US/Reddit trivia, or gross/weird shock bait!
 
 ### CARDS
 {payload}
@@ -169,9 +169,9 @@ def build_stage2_prompt(flagged: list[dict]) -> str:
     return f"""You are the Independent Stage 2 Chief Quality Judge for AfterTen.
 Another editor flagged these live cards as potentially unsalvageable (`FLAG_QUARANTINE`).
 
-**YOUR BIAS IS TO SAVE GOOD CARDS!** We never delete a question unless it is truly hopeless (*مفيش منها رجا*).
-- If the card can be saved with a smarter, cleaner rewrite in `en`/`ar`/`nl`/`nl_a2`: choose **`RESCUE_IMPROVE`** and supply the polished rewrite + updated scores!
-- ONLY if the core premise itself is genuinely dead, cringe, Reddit/US-only niche, boring HR filler, or unfixably awkward: choose **`CONFIRM_QUARANTINE`**, pick the best `quarantine_reason_code`, and write a clear 1-sentence `stage2_judge_note`.
+**YOUR GOAL IS ZERO AI-SLOP IN LIVE DECKS!**
+- If the card has a real, fun, human 10 PM hangout spark that just needs tightening into 7–14 crisp words (`en`/`ar`/`nl`/`nl_a2`): choose **`RESCUE_IMPROVE`** and supply the tight, natural 4-language rewrite!
+- If the core premise itself is un-human AI-slop, convoluted sociology essay, meaningless/broken, cringe filler, Reddit/US-only niche, boring HR, or gross/creepy shock bait: choose **`CONFIRM_QUARANTINE`**, pick the best `quarantine_reason_code`, and write a clear 1-sentence `stage2_judge_note`.
 
 ### FLAGGED CARDS
 {payload}

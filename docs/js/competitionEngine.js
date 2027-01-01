@@ -134,9 +134,11 @@ export function buildCompetitionRound({
     }
     dist /= 9.0;
     const sliderFit = Math.max(0, 100 - dist * 1.35);
-    const qualityFit = Math.max(0, q.quality_score - 80) * 1.15;
+    const qualityFit = Math.max(0, q.quality_score - 80) * 0.55;
+    const wCount = q.arWordCount || (q.text_ar || "").trim().split(/\s+/).filter(Boolean).length;
+    const brevityFit = wCount <= 12 ? 5 : wCount <= 15 ? 2 : wCount >= 19 ? -8 : 0;
     const relBonus = q.relationship_tiers.includes(rel) ? 12 : 0;
-    const fit = sliderFit + qualityFit + relBonus;
+    const fit = sliderFit + qualityFit + brevityFit + relBonus;
     const weight = Math.exp(Math.min(fit, 140) / 18.0);
     const u = Math.max(1e-9, rng());
     const sampleKey = Math.log(u) / weight;

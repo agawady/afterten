@@ -106,20 +106,21 @@ def build_prompt(cards: list[dict], chunk_no: int, total_chunks: int) -> str:
     payload = json.dumps([compact_card(c) for c in cards], ensure_ascii=False, indent=2)
     return f"""You are a ruthless Senior Editor & Multilingual Native Reviewer (EN / Light Modern AR / Natural Dutch NL / NT2 CEFR A2 Dutch) vetting AfterTen's new candidate cards (chunk {chunk_no}/{total_chunks}).
 
-### STRICT >= 92/100 GATE
-Reject ANY card (expect ~20–35% rejection!) that triggers ANY of the 7 Anti-Silly rules:
-1. Forced-weird WikiHow filler (`holding hands right now`, `Muppet`).
-2. Reddit/TikTok/US-only tropes (`tax bracket`, `HOA`, `tipping iPad`, `prom`, `DMV`).
-3. Loaded/accusatory or cartoon-villain premises most normal adults never experienced.
-4. Boring HR Zoom icebreaker, coder trivia, or flat dead-air yes/no.
-5. Awkward room killer (shaming, preachy, creepy).
-6. Idiom/pun collapsed in Arabic or Dutch translation.
-7. Gross-out shock bait, gore, self-harm, or cliché textbook philosophy names.
+### STRICT >= 92/100 HUMAN-VOICE GATE
+Reward **punchy, crystal-clear, 1-breath spoken questions (`7–14` AR words, `7–16` EN words)** that make real friends immediately laugh, gasp, or confess!
+REJECT or aggressively shorten (`POLISH`) ANY card (expect ~25–40% rejection!) that triggers ANY of these failure modes:
+1. **AI Sociology Essay / Wordiness (>15 AR words):** Multi-clause lectures (`حين...، كم من... وكم من...`, `أين ينتهي... ويبدأ...`), colon-metaphor intros, em-dash lists, or poetic prose nobody says aloud.
+2. **Unclear / Nonsensical / Literal Translation:** Clumsy Arabic that makes you re-read twice to figure out what it even means.
+3. Forced-weird WikiHow filler (`holding hands right now`, `Muppet`).
+4. Reddit/TikTok/US-only tropes (`tax bracket`, `HOA`, `tipping iPad`, `prom`, `DMV`).
+5. Loaded/accusatory or cartoon-villain premises most normal adults never experienced.
+6. Boring HR Zoom icebreaker, coder trivia, or flat dead-air yes/no.
+7. Gross-out shock bait (dirty socks, orgies, gore, body fluids), self-harm, or cliché textbook philosophy names.
 
 ### VERDICTS
-- `APPROVE`: Already 92+/100 across all 4 languages (rare!).
-- `POLISH`: Great core idea, but tighten phrasing/calques/de-het/A2 simplicity/Arabic naturalness. Return ONLY the fields you improved (keep ALL `{{p1}}`/`{{p2}}`/`{{p3}}` placeholders intact!).
-- `REJECT`: Mediocre, cliché, boring, or unsalvageable — score honestly below 90!
+- `APPROVE`: Already crisp (<= 14 AR words), unmistakably human, and 92+/100 across all 4 languages.
+- `POLISH`: Great real human spark, but tighten down to 7–14 clear Arabic words & 7–16 EN words (plus crisp NL & NL A2). Keep ALL `{{p1}}`/`{{p2}}`/`{{p3}}` placeholders intact!
+- `REJECT`: Wordy AI-slop, vague/nonsensical, cliché, or boring — score honestly below 90!
 
 ### SCORING BARS (for APPROVE/POLISH promotion)
 `quality_score >= 92`, `playtest_engagement_score >= 90`, `originality_score >= 88`, `translation_quality_score >= 94`, `arabic_naturalness_score >= 94`, `nl_naturalness_score >= 90`, `nl_a2_clarity_score >= 88`.

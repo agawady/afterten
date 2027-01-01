@@ -27,7 +27,7 @@ VALID_VIBE_TAGS = [
     "no_limits", "instant_laugh", "story_magnet", "friendly_roast", "playful_chaos",
     "healthy_debate", "midnight_talk", "slow_burn", "rapid_fire", "learn_something_new",
     "perception_check", "nostalgia_hit", "perspective_shift", "ego_check",
-    "guilty_pleasure", "unpopular_truth", "life_defining",
+    "guilty_pleasure", "unpopular_truth", "life_defining", "spicy_adult",
 ]
 
 BASE_PROPS = {
@@ -209,13 +209,25 @@ def build_prompt(b: dict, web_txt: str) -> str:
 ### FRESH MULTILINGUAL WEB INSPIRATIONS (re-imagine deeply, NEVER copy verbatim):
 {web_txt}
 
+### HARD HUMAN-VOICE & BREVITY RULES (LEARNED FROM REAL PLAYTESTING!)
+Our players LOVE punchy, crystal-clear, 1-breath questions (7–14 Arabic words -> 65–85% upvote!) and HATE long AI sociology essays (19+ words -> 85–100% downvote!).
+- **REAL LOVED EXAMPLES (match this exact punch & clarity!):**
+  - ✅ `أي اعتذار وصلك جعلك تغضب أكثر بدل أن يهدّئ خاطرك؟` (10 words, instant hit!)
+  - ✅ `لو لاحظت أن شخصاً أذاك يتجه لغلطة كبيرة في عمله، هل تنبّهه؟` (12 words, direct dilemma!)
+  - ✅ `إلى أي حد تتعمّد الغياب فقط لتختبر كم سيقلق أحدهم عليك؟` (11 words, real human behavior!)
+  - ✅ `بعد الانتهاء مباشرة، هل أنت من عشاق الاحتضان أم من أبطال الهروب السريع؟` (13 words, witty & relatable!)
+- **BANNED AI-SLOP EXAMPLES (NEVER write anything like these!):**
+  - ❌ `المشجعون يتمسكون بفرق خاسرة لعقود طويلة: أي حلم يحتضر ما زلت تهتف له بدافع الكبرياء؟` (fake colon metaphor!)
+  - ❌ `حين يتصدّر أحدهم دور المعيل الكريم في عائلته، كم من عطائه حب صافٍ وكم منه رغبة في الكلمة العليا؟` (sociology lecture!)
+  - ❌ `ما الإشارة البسيطة — الصمت، أو طي المنديل، أو النظر للساعة — التي تكشف أن بطاريتك الاجتماعية انتهت؟` (parenthetical em-dash list + English meme!)
+
 ### 4-LANGUAGE QUALITY STANDARDS (ZERO COMPROMISE)
-1. **English (`en`)**: Crisp 10–26 words ending with `?`. Real 10 PM hangout voice — zero textbook jargon (no trolley problem, ship of Theseus, Kant, Rawls), zero WikiHow weirdness, zero Reddit/US-only tropes (tax bracket, HOA, tipping iPads, prom, DMV), zero HR Zoom icebreakers, zero gross-out/gore/self-harm, gender-neutral.
-2. **Arabic (`ar` — الفصحى الخفيفة العصرية)**: Warm, effortless spoken modern standard Arabic across Cairo/Riyadh/Amman/Beirut. NO literal English idioms or calques (`في نهاية المطاف`, `هل سبق لك أن قمت ب`, `قمت بارتكاب`, `الشخص المتواجد في هذه الغرفة`). NO archaic textbook words (`يؤرقك`, `ينتابك`, `يعتريك`, `محض`, `بيد أن`, `ناهيك عن`, `إزاء`, `برمته`). Gender-neutral!
-3. **Nederlands (`nl`)**: Natural, witty, warm 10 PM spoken Dutch (`je`/`jij`) — zero stiff English calques, correct `de`/`het` agreement.
-4. **Nederlands A2 (`nl_a2`)**: Simple, friendly CEFR A2 Dutch with short clear sentences and everyday vocabulary — keeping the EXACT same soul, humor, and emotional depth!
-- Write non-redundant `follow_up` and fun playable `twist_variant` in ALL 4 languages.
-- `vibe_tags`: 3–5 slugs from {VALID_VIBE_TAGS}. Include ALL of {b['req_vibes']}. NO safe tags on T3–T5; NO `no_limits`/`taboo`/`dark_humor` on T1–T2; NO `no_limits` on T3–T4; NO `spicy_adult`.
+1. **English (`en`)**: STRICTLY **7–16 words** (hard cap 18!), ONE direct crystal-clear question ending with `?`. Real 10 PM hangout voice — zero colon metaphors, zero textbook jargon, zero WikiHow/Reddit/US-only tropes, zero HR Zoom icebreakers, zero gross-out/gore/self-harm, gender-neutral.
+2. **Arabic (`ar` — الفصحى الخفيفة العصرية)**: STRICTLY **7–14 words** (hard cap 15!), ONE natural spoken breath! NEVER start with `حين ` / `عندما ` / `في عالم ` / `بعد الثلاثين` / `على مائدة `. ZERO semicolons (`؛`), ZERO em-dash lists (`— ... —`), ZERO `وكم منه` / `أين ينتهي`. NO calques (`في نهاية المطاف`, `هل سبق لك أن قمت ب`, `الشخص المتواجد في هذه الغرفة`) and NO archaic words (`يؤرقك`, `ينتابك`, `يعتريك`, `محض`, `بيد أن`, `ناهيك عن`, `إزاء`, `برمته`). Gender-neutral!
+3. **Nederlands (`nl`)**: Crisp, natural, witty 10 PM spoken Dutch (`je`/`jij`), 7–16 words — zero stiff English calques, correct `de`/`het`.
+4. **Nederlands A2 (`nl_a2`)**: Simple, friendly CEFR A2 Dutch with short clear sentences and everyday vocabulary — same soul and punch!
+- Write concise, non-redundant `follow_up` and fun playable `twist_variant` in ALL 4 languages.
+- `vibe_tags`: 3–5 slugs from {VALID_VIBE_TAGS}. Include ALL of {b['req_vibes']}. NO safe tags on T3–T5; NO `no_limits`/`taboo`/`dark_humor`/`spicy_adult` on T1–T2; NO `no_limits`/`spicy_adult` on T3–T4; use `spicy_adult` ONLY if batch brief explicitly asks for 18+ bold adult questions.
 - `relationship_tiers`: subset of {rel_rule}. Sliders: spice {b['spice_range']}, sens {b['sens_range']}, depth {b['depth_range']}.
 
 Do NOT call any file/shell tools. Return JSON via `finish`."""
@@ -248,6 +260,7 @@ async def run_batch(b: dict, web_txt: str):
         c["_mode_kind"] = b["mode_kind"]
         c["_dyn_kind"] = b["dyn_kind"]
         c["_is_dynamic"] = b["mode_kind"] != "standard"
+        c["_allow_spicy_adult"] = bool(b.get("allow_spicy_adult"))
     out_file.write_text(json.dumps({"batch_id": b["batch_id"], "cards": cards}, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"SAVED {b['batch_id']}: {len(cards)}")
     return {"batch_id": b["batch_id"], "count": len(cards)}

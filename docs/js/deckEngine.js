@@ -132,6 +132,7 @@ export class DeckEngine {
         choice_options_ar,
         has_choice_predict,
         min_players: dynamicMinPlayers(dynamic_mode),
+        arWordCount: (row[2] || "").trim().split(/\s+/).filter(Boolean).length,
       };
       this.byId.set(q.id, q);
       return q;
@@ -249,10 +250,13 @@ export class DeckEngine {
       dist /= 9.0;
 
       // Smooth relevance score converted to Efraimidis-Spirakis weighted sampling key (without replacement).
+      // Softer quality slope prevents AI-inflated scores from drowning out crisp human cards,
+      // while brevityFit rewards punchy spoken cards (<=15 AR words) and penalizes long essays (19+).
       const sliderFit = Math.max(0, 100 - dist * 1.45);
-      const qualityFit = Math.max(0, q.quality_score - 80) * 1.1;
+      const qualityFit = Math.max(0, q.quality_score - 80) * 0.55;
+      const brevityFit = q.arWordCount <= 12 ? 5 : q.arWordCount <= 15 ? 2 : q.arWordCount >= 19 ? -8 : 0;
       const relBonus = q.relationship_tiers.includes(rel) ? 14 : 0;
-      const fit = sliderFit + qualityFit + relBonus;
+      const fit = sliderFit + qualityFit + brevityFit + relBonus;
       const weight = Math.exp(Math.min(fit, 140) / 16.0);
       const u = Math.max(1e-9, rng());
       const sampleKey = Math.log(u) / weight; // Closer to 0 wins

@@ -33,8 +33,13 @@ from question_engine.filters import (
 )
 
 AUTO_ROOT = PROJECT_ROOT / "data" / "auto_cycles"
-COSINE_THRESHOLD = 0.78
+COSINE_THRESHOLD = 0.74
 MAX_PER_TEMPLATE = 18
+
+AI_SLOP_AR_RE = re.compile(
+    r"(?:^(?:حين |عندما |في عالم |بعد الثلاثين|على مائدة |المشجعون |يتعاطف الناس )|"
+    r"وكم منه|أين ينتهي|؛|—[^—]{4,}—|^[^؟?!]{28,}:)",
+)
 
 POINTING_RE = re.compile(
     r"\b(?:who in this room|who at this table|who in the room|who here|who among us|point at|point to someone)\b|"
@@ -151,7 +156,8 @@ def sanitize_card(raw: dict) -> dict:
             out[ax] = 50
 
     tier = out["boundary_tier"]
-    vibes = [v for v in (out.get("vibe_tags") or []) if v in VIBE_TAGS and v != "spicy_adult"]
+    allow_adult = bool(out.get("_allow_spicy_adult")) and tier == "tier_5_no_limits"
+    vibes = [v for v in (out.get("vibe_tags") or []) if v in VIBE_TAGS and (allow_adult or v != "spicy_adult")]
     if tier in ("tier_3_bold_personal", "tier_4_spicy_deep", "tier_5_no_limits"):
         vibes = [v for v in vibes if v not in SAFE_FORBIDDEN]
     if tier == "tier_1_universal_safe":
@@ -210,8 +216,13 @@ def validate_4lang(c: dict) -> str | None:
             return f"missing_{req}"
 
     wc_en = len(c["text_en"].split())
-    if wc_en < 6 or wc_en > 32:
+    wc_ar = len(c["text_ar"].split())
+    if wc_en < 5 or wc_en > 19:
         return "en_length"
+    if wc_ar < 5 or wc_ar > 15:
+        return "ar_length"
+    if AI_SLOP_AR_RE.search(c["text_ar"].strip()) or c["text_ar"].count("،") >= 2:
+        return "ai_slop_structure"
 
     # Base text/follow-up/twist MUST be placeholder-free across all 4 languages
     for k in (

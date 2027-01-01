@@ -300,8 +300,19 @@ def build_blueprint(
             theme_opts = ["universal"]
 
         tp = TIER_PARAMS[tier]
+        allow_spicy_adult = False
         if tier == "tier_5_no_limits":
-            pillar, brief = T5_NON_SEXUAL_BRIEFS[(i + seed_offset) % len(T5_NON_SEXUAL_BRIEFS)]
+            if i == 5:
+                # One balanced witty, relatable 18+ bold adult batch (zero gross/extreme/orgy)
+                allow_spicy_adult = True
+                pillar = "spicy_adult_relatable"
+                brief = (
+                    "Classy, witty, direct 18+ adult attraction/bedroom/dating-honesty questions that normal adults laugh at and answer eagerly "
+                    "(e.g. cuddling vs escaping after, sexting hype vs reality, overrated bedroom trends, secret turn-ons). "
+                    "ZERO gross-out, ZERO orgies/dirty socks/gore, STRICTLY 7-14 words!"
+                )
+            else:
+                pillar, brief = T5_NON_SEXUAL_BRIEFS[(i + seed_offset) % len(T5_NON_SEXUAL_BRIEFS)]
         else:
             cat_brief_list = CATEGORY_BRIEFS.get(cat, CATEGORY_BRIEFS["familiarity"])
             pillar = f"{cat}_{mode_kind}"
@@ -322,11 +333,12 @@ def build_blueprint(
                 "theme_options": theme_opts,
                 "pillar": pillar,
                 "brief": brief,
-                "req_vibes": tp["req_vibes"],
+                "req_vibes": (["no_limits", "spicy_adult"] if allow_spicy_adult else tp["req_vibes"]),
                 "spice_range": tp["spice_range"],
                 "sens_range": tp["sens_range"],
                 "depth_range": tp["depth_range"],
-                "non_sexual_target": tier == "tier_5_no_limits",
+                "non_sexual_target": tier == "tier_5_no_limits" and not allow_spicy_adult,
+                "allow_spicy_adult": allow_spicy_adult,
             }
         )
 
