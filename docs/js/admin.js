@@ -6,10 +6,10 @@ import {
   MECHANIC_LABELS,
   SLIDER_META,
   THEME_LABELS,
-} from "./config.js?v=11588-adminclean1";
-import { initFirebase, isFirebaseConfigured } from "./firebaseClient.js?v=11588-adminclean1";
+} from "./config.js?v=11588-adminclean2";
+import { initFirebase, isFirebaseConfigured } from "./firebaseClient.js?v=11588-adminclean2";
 
-const ADMIN_VERSION = "11588-adminclean1";
+const ADMIN_VERSION = "11588-adminclean2";
 const REVIEWS_STORAGE_KEY = "afterten_admin_reviews_v1";
 const UI_LANG_STORAGE_KEY = "afterten_admin_uilang_v1";
 
@@ -266,7 +266,7 @@ function t(key, ...args) {
 }
 
 const PRESETS = [
-  { id: "all_live", ar: "✨ كل اللايف (13,279)", en: "✨ All Live (13,279)", apply: { status: "production", sort: "quality_asc", limit: 0 } },
+  { id: "all_live", ar: () => `✨ كل اللايف (${fmtNum(state.prodCount)})`, en: () => `✨ All Live (${fmtNum(state.prodCount)})`, apply: { status: "production", sort: "quality_asc", limit: 0 } },
   { id: "worst_1000", ar: "📉 أسوأ 1000 سؤال", en: "📉 Worst 1,000", apply: { status: "production", sort: "quality_asc", limit: 1000 } },
   { id: "worst_2000", ar: "📉 أسوأ 2000 سؤال", en: "📉 Worst 2,000", apply: { status: "production", sort: "quality_asc", limit: 2000 } },
   { id: "lt_85", ar: "⚠️ أقل من 8.5", en: "⚠️ Under 8.5", apply: { status: "production", scoreMetric: "quality", maxScore: "8.4", sort: "quality_asc", limit: 0 } },
@@ -274,13 +274,15 @@ const PRESETS = [
   { id: "top_95", ar: "⭐ أعلى سكور 9.5+", en: "⭐ Top 9.5+", apply: { status: "production", scoreMetric: "quality", minScore: "9.5", sort: "quality_desc", limit: 0 } },
   { id: "tier5", ar: "🔞 تير 5 فقط", en: "🔞 Tier 5 Only", apply: { status: "production", tiers: [5], sort: "quality_asc", limit: 0 } },
   { id: "philosophy", ar: "🧠 فلسفية وفكرية", en: "🧠 Philosophy", apply: { status: "production", category: "philosophy_intellectual", sort: "quality_desc", limit: 0 } },
-  { id: "all_deleted", ar: "🗑️ كل المحذوفة (4,956)", en: "🗑️ All Deleted (4,956)", apply: { status: "all_deleted", sort: "quality_asc", limit: 0 } },
-  { id: "silly_deleted", ar: "🤪 محذوفة (سخيفة 2,000)", en: "🤪 Quarantined Silly", apply: { status: "quarantined_silly", sort: "quality_asc", limit: 0 } },
+  { id: "all_deleted", ar: () => `🗑️ كل المحذوفة (${fmtNum(state.deletedCount)})`, en: () => `🗑️ All Deleted (${fmtNum(state.deletedCount)})`, apply: { status: "all_deleted", sort: "quality_asc", limit: 0 } },
+  { id: "silly_deleted", ar: () => `🤪 محذوفة (سخيفة ${fmtNum(state.allItems.filter((x) => x.status === "quarantined_silly").length)})`, en: () => `🤪 Quarantined (${fmtNum(state.allItems.filter((x) => x.status === "quarantined_silly").length)})`, apply: { status: "quarantined_silly", sort: "quality_asc", limit: 0 } },
   { id: "player_down", ar: "👎 تقييم لاعبين سلبي", en: "👎 Negative Votes", apply: { status: "production", sort: "player_down_desc", playerDownOnly: true, limit: 0 } },
   { id: "reviewed", ar: "💬 عليها مراجعتي", en: "💬 My Reviews", apply: { status: "all", reviewFilter: "any_reviewed", sort: "reviewed_desc", limit: 0 } },
 ];
 
 const REASON_LABELS = {
+  ai_slop_verbose_essay: { ar: "طويل / صياغة AI إنشائية", en: "AI-slop / verbose essay" },
+  unclear_or_awkward_arabic: { ar: "عربي غير واضح أو ركيك", en: "Unclear / awkward Arabic" },
   loaded_or_unrelatable: { ar: "سؤال محمّل / غير قريب للناس", en: "Loaded / unrelatable" },
   boring_hr_or_flat: { ar: "ممل / جاف", en: "Boring / HR / flat" },
   reddit_meme_or_us_niche: { ar: "نكتة Reddit / ثقافة ضيقة", en: "Reddit meme / US niche" },
@@ -1179,12 +1181,14 @@ function renderPagination() {
 
 // Populate dynamic selects & presets
 function renderPresets() {
-  $("presetsStrip").innerHTML = PRESETS.map(
-    (p) => `
+  $("presetsStrip").innerHTML = PRESETS.map((p) => {
+    const raw = state.uiLang === "en" ? p.en : p.ar;
+    const label = typeof raw === "function" ? raw() : raw;
+    return `
     <button type="button" class="preset-pill ${state.activePreset === p.id ? "active" : ""}" data-preset="${p.id}">
-      ${escHtml(state.uiLang === "en" ? p.en : p.ar)}
-    </button>`
-  ).join("");
+      ${escHtml(label)}
+    </button>`;
+  }).join("");
 }
 
 function renderTierPills() {
