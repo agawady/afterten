@@ -12,20 +12,20 @@ import {
   ROOM_MODES,
   SLIDER_META,
   THEME_LABELS,
-} from "./config.js?v=11588-clean1";
+} from "./config.js?v=11617-auto01010657";
 import {
   buildCompetitionRound,
   compCardKey,
   computeCompetitionStats,
   countChoiceEligible,
   formatCompetitionShareText,
-} from "./competitionEngine.js?v=11588-clean1";
+} from "./competitionEngine.js?v=11617-auto01010657";
 import {
   DeckEngine,
   dynamicRequiredCount,
   pickCardPlayerNames,
   resolveCardRenderMode,
-} from "./deckEngine.js?v=11588-clean1";
+} from "./deckEngine.js?v=11617-auto01010657";
 import { FeedbackStore } from "./feedbackStore.js";
 import { normalizePlayerKey } from "./firebaseClient.js";
 import {
@@ -45,7 +45,7 @@ const MAX_SEEN_IDS = 10000;
 
 const TAB_LANG_STORAGE_KEY = "afterten_tab_lang_v1";
 
-const DATA_VERSION = "11588-clean1";
+const DATA_VERSION = "11617-auto01010657";
 const VALID_LANGS = new Set(["en", "ar", "nl", "nl_a2"]);
 const langLoadPromises = new Map();
 
